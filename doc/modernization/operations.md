@@ -54,6 +54,12 @@ task again. Keep the working directory, profile configs and toolkit together.
 
 ## Diagnostics and soak
 
+The server log (`log/control-launch.log` for the hidden launcher) has one line per event,
+with its details as `key=value` attributes. Pass `--log-format json` for one JSON object per
+line, and `--log-level debug` to also see every API call that succeeded; the default `info`
+shows the failed ones, the writes and the slow reads. API lines carry `request_id`, the
+`X-Request-Id` the dashboard sent: a failure in the browser console starts with the same ID.
+
 Use the Health tab or `GET /api/v1/health/details` for the server, log queue, instance
 state and counters. The rollout still needs the two original 72-hour baseline runs and a
 72-hour run with MuMu on this build. Keep each probe CSV and record when the browser closes,

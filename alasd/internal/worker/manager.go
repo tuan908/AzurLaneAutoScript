@@ -11,7 +11,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"os"
 	"os/exec"
 	"regexp"
@@ -342,7 +342,7 @@ func (m *Manager) readStderr(r *run, rd io.Reader) {
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for sc.Scan() {
 		line := sc.Text()
-		log.Printf("[%s] %s", m.ID, line)
+		slog.Warn("worker stderr", "instance", m.ID, "line", line)
 		m.mu.Lock()
 		r.stderr = append(r.stderr, line)
 		if len(r.stderr) > 30 {
@@ -431,7 +431,7 @@ func (m *Manager) stop() bool {
 			select {
 			case <-r.exited:
 			case <-time.After(10 * time.Second):
-				log.Printf("[%s] still alive 10s after kill", m.ID)
+				slog.Error("worker still alive 10s after kill", "instance", m.ID)
 			}
 		}
 		_ = r.stdin.Close()
@@ -446,7 +446,7 @@ func (m *Manager) stop() bool {
 			m.appendLocked(fmt.Sprintf("[%s] exited. Reason: Manual stop", m.ID))
 		}
 		m.mu.Unlock()
-		log.Printf("[%s] exited", m.ID)
+		slog.Info("worker stopped", "instance", m.ID)
 	}
 	return !m.Alive() && !HeldElsewhere(m.lockPath)
 }

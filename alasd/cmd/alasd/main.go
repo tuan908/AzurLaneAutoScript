@@ -2,7 +2,7 @@
 // worker processes. It replaces control_server.py; Alas itself stays Python.
 //
 //	alasd [-p 22267] [--host 127.0.0.1] [--root .] [--python .venv/Scripts/python.exe] [-k password]
-//	      [--fake-workers] [--run alas alas2]
+//	      [--log-level info] [--log-format text] [--fake-workers] [--run alas alas2]
 package main
 
 import (
@@ -10,7 +10,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"net/http"
 	"os"
@@ -26,6 +26,7 @@ import (
 	"alasd/internal/api"
 	"alasd/internal/health"
 	"alasd/internal/instances"
+	"alasd/internal/logging"
 	"alasd/internal/sidecar"
 	"alasd/internal/worker"
 )
@@ -46,9 +47,9 @@ func defaultPython(root string) string {
 }
 
 func main() {
-	log.SetFlags(log.LstdFlags)
 	if err := run(); err != nil {
-		log.Fatal(err)
+		slog.Error("alasd stopped", "error", err)
+		os.Exit(1)
 	}
 }
 
@@ -62,11 +63,23 @@ func run() error {
 	key := flag.String("k", "", "password of the API (default: Password in config/deploy.yaml)")
 	flag.StringVar(key, "key", "", "password of the API")
 	fakeWorkers := flag.Bool("fake-workers", false, "run dev_tools/fake_worker.py instead of Alas (dashboard smoke tests)")
+	logLevel := flag.String("log-level", "info", "least important log lines shown: debug (every API call), info, warn or error")
+	logFormat := flag.String("log-format", "text", "log lines as text or json")
 	var runs stringList
 	flag.Var(&runs, "run", "instance to start at launch, repeat or list after the flags")
 	flag.Parse()
 	// `--run alas alas2` as control_server.py accepted it
 	runs = append(runs, flag.Args()...)
+
+	level, err := logging.ParseLevel(*logLevel)
+	if err != nil {
+		return err
+	}
+	logger, err := logging.New(os.Stderr, logging.Format(*logFormat), level)
+	if err != nil {
+		return err
+	}
+	slog.SetDefault(logger)
 
 	// Ctrl+C or SIGTERM ends ctx, also during startup
 	ctx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -97,7 +110,7 @@ func run() error {
 		if ctx.Err() != nil {
 			return nil // stopped while starting
 		}
-		log.Printf("Cannot read config/deploy.yaml: %v", err)
+		slog.Warn("cannot read config/deploy.yaml", "error", err)
 	}
 	password := *key
 	if password == "" && deploy.Password != nil {
@@ -112,7 +125,7 @@ func run() error {
 		workerConfig.Command = func(id, fn string) []string {
 			return []string{py, filepath.Join("dev_tools", "fake_worker.py"), id, fn}
 		}
-		log.Printf("Fake workers: instances run dev_tools/fake_worker.py, not Alas")
+		slog.Warn("fake workers: instances run dev_tools/fake_worker.py, not Alas")
 	}
 	registry := worker.NewRegistry(workerConfig)
 	service := &instances.Service{Root: absRoot, Workers: registry, Config: config}
@@ -136,8 +149,8 @@ func run() error {
 	}
 	// Shutdown waits for open requests; event streams would never end by themselves
 	httpServer.RegisterOnShutdown(server.CloseStreams)
-	log.Printf("ALAS control server on http://%s/dashboard/ (root %s, python %s, password %t)",
-		addr, absRoot, py, password != "")
+	slog.Info("ALAS control server started", "url", "http://"+addr+"/dashboard/",
+		"root", absRoot, "python", py, "password", password != "")
 
 	// The monitor has its own context: it must stop before the workers do, so a shutdown is
 	// never "recovered".
@@ -155,10 +168,10 @@ func run() error {
 
 	select {
 	case <-ctx.Done():
-		log.Printf("Shutting down: %v", context.Cause(ctx))
+		slog.Info("shutting down", "cause", context.Cause(ctx))
 	case err := <-serveErr:
 		if !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("Server stopped: %v", err)
+			slog.Error("server failed", "error", err)
 		}
 	}
 
@@ -172,7 +185,7 @@ func run() error {
 		wg.Go(func() { m.Stop() })
 	}
 	wg.Wait()
-	log.Printf("ALAS control server stopped")
+	slog.Info("ALAS control server stopped")
 	return nil
 }
 
@@ -194,12 +207,9 @@ func startInstances(service *instances.Service, runs []string, root string) {
 		}
 		seen[id] = true
 		if _, err := service.Start(id); err != nil {
-			log.Printf("Cannot start %s: %v", id, err)
+			slog.Error("cannot start instance", "instance", id, "error", err)
 		} else {
-			log.Printf("Started %s", id)
+			slog.Info("instance started", "instance", id)
 		}
-	}
-	if len(seen) > 0 {
-		fmt.Println()
 	}
 }

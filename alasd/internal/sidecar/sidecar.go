@@ -10,12 +10,13 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"os"
 	"os/exec"
 	"sync"
 	"time"
 
+	"alasd/internal/logging"
 	"alasd/internal/proc"
 )
 
@@ -72,7 +73,8 @@ func (c *Client) ensure() error {
 	cmd := exec.Command(c.Command[0], c.Command[1:]...) //nolint:noctx // outlives the call that starts it; Close and reset stop it
 	cmd.Dir = c.Root
 	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8", "PYTHONUNBUFFERED=1")
-	cmd.Stderr = prefixWriter{"[config] "}
+	stderr := &logging.LineWriter{Level: slog.LevelInfo, Message: "sidecar output"}
+	cmd.Stderr = stderr
 	proc.Detach(cmd)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -98,10 +100,11 @@ func (c *Client) ensure() error {
 			}
 		}
 		if err := sc.Err(); err != nil {
-			log.Printf("[config] reading sidecar output: %v", err)
+			slog.Error("cannot read the sidecar output", "error", err)
 		}
 		close(lines)
-		_ = cmd.Wait()
+		_ = cmd.Wait() // also waits for stderr to be copied
+		stderr.Flush()
 	}()
 	c.cmd, c.stdin, c.lines, c.quit = cmd, stdin, lines, quit
 	return nil
@@ -144,7 +147,7 @@ func (c *Client) Call(ctx context.Context, method string, params, out any) error
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := c.ensure(); err != nil {
+	if err := c.ensure(); err != nil { //nolint:contextcheck // the process and its stderr outlive this call, so its log is not part of it
 		return err
 	}
 	c.nextID++
@@ -214,11 +217,4 @@ func (c *Client) Close() {
 		}
 	}
 	c.cmd, c.stdin, c.lines, c.quit = nil, nil, nil, nil
-}
-
-type prefixWriter struct{ prefix string }
-
-func (w prefixWriter) Write(p []byte) (int, error) {
-	log.Printf("%s%s", w.prefix, string(p))
-	return len(p), nil
 }

@@ -16,9 +16,15 @@ linters:
     - noctx # network calls, requests and processes take a context (or say why not)
     - nolintlint # every //nolint names its linter and says why
     - revive # the Go style guide: names, doc comments, error strings
+    - sloglint # log calls: constant messages, snake_case keys, the context when there is one
     - unconvert # no needless conversions
     - usestdlibvars # http.MethodGet, http.StatusOK… instead of literals
   settings:
+    sloglint:
+      no-mixed-args: true
+      static-msg: true
+      key-naming-case: snake
+      context: scope # a function that has a context passes it, so the request ID is kept
     nolintlint:
       require-explanation: true
       require-specific: true

@@ -2,7 +2,7 @@ package health
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"maps"
 	"os"
 	"path/filepath"
@@ -83,7 +83,7 @@ func (s *PolicyStore) load() Policy {
 		Instances          map[string]Override `yaml:"instances"`
 	}
 	if err := yaml.Unmarshal(data, &file); err != nil {
-		log.Printf("Cannot read %s: %v, using the default recovery policy", s.Path, err)
+		slog.Warn("cannot read the recovery policy, using the default", "path", s.Path, "error", err)
 		return policy
 	}
 	if file.MaxRestartsPerHour != nil {

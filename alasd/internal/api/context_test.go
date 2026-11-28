@@ -77,8 +77,9 @@ func TestCancelledRequestIsNotSentToTheSidecar(t *testing.T) {
 	if rec.Code != 499 || !strings.Contains(rec.Body.String(), "client_closed_request") {
 		t.Fatalf("status %d: %s", rec.Code, rec.Body)
 	}
-	if !strings.Contains(out.String(), "[http] gone GET /api/v1/instances/alas/config → 499") {
-		t.Fatalf("log:\n%s", out)
+	if got := accessRecords(t, out); len(got) != 1 ||
+		got[0] != "gone WARN GET /api/v1/instances/alas/config 499 context canceled" {
+		t.Fatalf("log %q", got)
 	}
 	// The sidecar was never started for it: the next request starts it and gets an answer
 	if code, _ := e.do(t, http.MethodGet, "/api/v1/instances/alas/config", ""); code != http.StatusOK {

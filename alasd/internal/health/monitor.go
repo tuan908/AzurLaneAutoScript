@@ -15,7 +15,7 @@ package health
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"sort"
 	"strings"
@@ -200,7 +200,7 @@ func (m *Monitor) safeTick(ctx context.Context) {
 			m.mu.Lock()
 			m.lastError = fmt.Sprint(r)
 			m.mu.Unlock()
-			log.Printf("health monitor: %v", r)
+			slog.ErrorContext(ctx, "health check failed", "panic", r)
 		}
 	}()
 	m.Tick(ctx)
@@ -209,7 +209,7 @@ func (m *Monitor) safeTick(ctx context.Context) {
 	m.mu.Unlock()
 }
 
-func (m *Monitor) record(id string, action Action, reason Reason, detail string) {
+func (m *Monitor) record(ctx context.Context, id string, action Action, reason Reason, detail string) {
 	e := Event{Time: timeutil.ISO(m.Clock()), InstanceID: id, Action: action, Reason: reason, Detail: detail}
 	m.mu.Lock()
 	m.history = append(m.history, e)
@@ -217,7 +217,11 @@ func (m *Monitor) record(id string, action Action, reason Reason, detail string)
 		m.history = m.history[len(m.history)-HistoryLength:]
 	}
 	m.mu.Unlock()
-	log.Printf("[%s] recovery %s: %s", id, action, strings.TrimSpace(string(reason)+" "+detail))
+	level := slog.LevelInfo
+	if action == ActionGaveUp || action == ActionRestartFailed {
+		level = slog.LevelWarn
+	}
+	slog.Log(ctx, level, "recovery", "instance", id, "action", action, "reason", reason, "detail", detail)
 }
 
 type classified struct {
@@ -344,11 +348,11 @@ func (m *Monitor) Tick(ctx context.Context) {
 		gaveUp := rec.gaveUpAt != nil
 		m.mu.Unlock()
 		for _, n := range notes {
-			m.record(id, n.action, n.reason, n.detail)
+			m.record(ctx, id, n.action, n.reason, n.detail)
 		}
 
 		if wake && ctx.Err() == nil {
-			if restarted := m.wake(s, rec); restarted != nil {
+			if restarted := m.wake(ctx, s, rec); restarted != nil {
 				h = m.classify(*restarted, ip, now)
 			}
 		}
@@ -388,10 +392,10 @@ func (m *Monitor) maybeRestart(ctx context.Context, s worker.Status, reason Reas
 	}
 	m.mu.Unlock()
 	if scheduled != "" {
-		m.record(id, ActionScheduled, reason, scheduled)
+		m.record(ctx, id, ActionScheduled, reason, scheduled)
 	}
 	if giveUp {
-		m.record(id, ActionGaveUp, reason, fmt.Sprintf("%d restarts within an hour, start it manually", maxRestarts))
+		m.record(ctx, id, ActionGaveUp, reason, fmt.Sprintf("%d restarts within an hour, start it manually", maxRestarts))
 		return nil
 	}
 	if !due || ctx.Err() != nil {
@@ -423,7 +427,7 @@ func (m *Monitor) maybeRestart(ctx context.Context, s worker.Status, reason Reas
 	if !ok {
 		action, detail = ActionRestartFailed, detail+": "+errText
 	}
-	m.record(id, action, reason, detail)
+	m.record(ctx, id, action, reason, detail)
 	return result
 }
 
@@ -459,7 +463,7 @@ func (m *Monitor) planWakeLocked(s worker.Status, rec *recovery, now time.Time) 
 	return !rec.wakeAt.After(now), notes
 }
 
-func (m *Monitor) wake(s worker.Status, rec *recovery) *worker.Status {
+func (m *Monitor) wake(ctx context.Context, s worker.Status, rec *recovery) *worker.Status {
 	result, err := m.Service.Recover(s, false)
 	errText := ""
 	if err != nil {
@@ -476,7 +480,7 @@ func (m *Monitor) wake(s worker.Status, rec *recovery) *worker.Status {
 	if !ok {
 		action, detail = ActionRestartFailed, detail+": "+errText
 	}
-	m.record(s.ID, action, ReasonWaitingRetry, detail)
+	m.record(ctx, s.ID, action, ReasonWaitingRetry, detail)
 	return result
 }
 

@@ -46,7 +46,7 @@ browser ── HTTP + SSE ──▶ alasd (Go)                       one per ALA
 
 ## Module rules
 
-- `alasd`: `proc`, `timeutil` → `worker` → `sidecar` → `instances` → `health` → `api` →
+- `alasd`: `logging`, `proc`, `timeutil` → `worker` → `sidecar` → `instances` → `health` → `api` →
   `cmd/alasd` (exact edges in `cmd/alasd/architecture_test.go`, ADR 0003).
 - Dashboard: `api` → `shared` → `features/*` → `app`, no cycles between features
   (`src/architecture.test.ts`).

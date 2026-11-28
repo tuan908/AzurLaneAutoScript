@@ -12,17 +12,18 @@ import (
 )
 
 // Allowed imports between the packages of alasd (doc/governance ADR 0003). The direction is
-// low → high: proc, timeutil → worker → sidecar → instances → health → api → cmd/alasd.
+// low → high: logging, proc, timeutil → worker → sidecar → instances → health → api → cmd/alasd.
 // A new edge needs a reason and an entry here.
 var allowed = map[string][]string{
+	"logging":   {},
 	"proc":      {},
 	"timeutil":  {},
 	"worker":    {"proc", "timeutil"},
-	"sidecar":   {"proc"},
+	"sidecar":   {"logging", "proc"},
 	"instances": {"sidecar", "worker"},
 	"health":    {"timeutil", "worker"},
 	// worker: the State constants of the instance statuses it serves
-	"api": {"health", "instances", "sidecar", "timeutil", "worker"},
+	"api": {"health", "instances", "logging", "sidecar", "timeutil", "worker"},
 }
 
 func TestPackageDependencies(t *testing.T) {
