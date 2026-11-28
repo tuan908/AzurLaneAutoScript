@@ -73,7 +73,7 @@ export function Workspace({ status, children }: { status: InstanceStatus; childr
         </div>
         <nav
           aria-label="Profile views"
-          className="my-3.5 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-[9px] bg-fill p-0.5 [scrollbar-width:none] [&_a]:inline-flex [&_a]:h-7 [&_a]:shrink-0 [&_a]:items-center [&_a]:rounded-[7px] [&_a]:px-3.5 [&_a]:text-body [&_a]:font-medium [&_a]:whitespace-nowrap [&_a]:no-underline [&_a]:text-secondary [&_a]:transition-colors [&_a:hover]:text-ink [&_a[aria-current=page]]:bg-raised [&_a[aria-current=page]]:text-ink [&_a[aria-current=page]]:shadow-raised"
+          className="my-3.5 flex w-fit max-w-full gap-0.5 overflow-x-auto rounded-[9px] bg-fill p-0.5 scrollbar-none [&_a]:inline-flex [&_a]:h-7 [&_a]:shrink-0 [&_a]:items-center [&_a]:rounded-[7px] [&_a]:px-3.5 [&_a]:text-body [&_a]:font-medium [&_a]:whitespace-nowrap [&_a]:no-underline [&_a]:text-secondary [&_a]:transition-colors [&_a:hover]:text-ink [&_a[aria-current=page]]:bg-raised [&_a[aria-current=page]]:text-ink [&_a[aria-current=page]]:shadow-raised"
         >
           {TABS.map((name) => (
             <Link key={name} to={tabPath(name)} params={{ instanceId: status.id }} search={{}}>

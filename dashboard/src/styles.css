@@ -274,7 +274,7 @@
     @apply border-accent-fill outline-none ring-[3.5px] ring-accent-fill/35;
   }
   textarea {
-    @apply resize-y font-code text-[12.5px];
+    @apply resize-y font-code text-control;
   }
 }
 

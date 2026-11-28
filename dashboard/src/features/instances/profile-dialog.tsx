@@ -60,7 +60,7 @@ export default function ProfileDialog({
           Create a worker profile with default or copied settings.
         </DialogDescription>
         <form
-          className="grid gap-4 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-xs [&_label]:font-semibold [&_label]:text-secondary [&_[data-slot=input]]:w-full [&_[data-slot=select-trigger]]:w-full"
+          className="grid gap-4 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-xs [&_label]:font-semibold [&_label]:text-secondary **:data-[slot=input]:w-full **:data-[slot=select-trigger]:w-full"
           onSubmit={(event) => {
             event.preventDefault();
             const fields = new FormData(event.currentTarget);

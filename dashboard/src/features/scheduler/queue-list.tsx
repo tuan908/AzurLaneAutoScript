@@ -27,7 +27,7 @@ export function QueueList({
       {items.map((t) => (
         <div
           key={t.command}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-edge px-0.5 py-[9px] last:border-b-0"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-edge px-0.5 py-2.25 last:border-b-0"
         >
           <span>{t.command}</span>
           <span
