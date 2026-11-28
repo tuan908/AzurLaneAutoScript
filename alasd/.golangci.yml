@@ -6,12 +6,14 @@ linters:
   default: standard
   enable:
     - bodyclose # HTTP response bodies are closed
+    - contextcheck # a function with a context passes it on
     - copyloopvar # no loop-variable copies left from before Go 1.22
     - errorlint # errors are compared with errors.Is/As, wrapped with %w
     - gocritic # common style and correctness slips
     - intrange # for range n where it reads better
     - misspell
     - nilerr # no nil returned right after an error was found
+    - noctx # network calls, requests and processes take a context (or say why not)
     - nolintlint # every //nolint names its linter and says why
     - revive # the Go style guide: names, doc comments, error strings
     - unconvert # no needless conversions

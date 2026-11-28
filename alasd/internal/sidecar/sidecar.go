@@ -5,6 +5,7 @@ package sidecar
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -36,21 +37,27 @@ var ErrUnavailable = errors.New("config helper is not available")
 type Client struct {
 	Root    string
 	Command []string // e.g. [python, -m, module.control.sidecar]
+	// Timeout of one call: without an answer by then the sidecar counts as hung and is
+	// restarted. Defaults to 60s.
 	Timeout time.Duration
 
-	mu     sync.Mutex
-	cmd    *exec.Cmd
-	stdin  io.WriteCloser
-	lines  chan []byte
-	quit   chan struct{} // closed when lines is abandoned: the reader stops sending
-	nextID int64
+	// turn is held by the call in progress: a channel, so waiting for it can be cancelled
+	turn     chan struct{}
+	turnOnce sync.Once
+	cmd      *exec.Cmd
+	stdin    io.WriteCloser
+	lines    chan []byte
+	quit     chan struct{} // closed when lines is abandoned: the reader stops sending
+	nextID   int64
 }
 
 func (c *Client) ensure() error {
 	if c.cmd != nil {
 		return nil
 	}
-	cmd := exec.Command(c.Command[0], c.Command[1:]...)
+	// Not CommandContext: the first Call starts the process, which then serves every later
+	// call, so it must not die with that call's context
+	cmd := exec.Command(c.Command[0], c.Command[1:]...) //nolint:noctx // outlives the call that starts it; Close and reset stop it
 	cmd.Dir = c.Root
 	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8", "PYTHONUNBUFFERED=1")
 	cmd.Stderr = prefixWriter{"[config] "}
@@ -97,10 +104,33 @@ func (c *Client) reset() {
 	c.cmd, c.stdin, c.lines, c.quit = nil, nil, nil, nil
 }
 
+// acquire waits for the turn to talk to the sidecar, or for ctx to end.
+func (c *Client) acquire(ctx context.Context) error {
+	c.turnOnce.Do(func() { c.turn = make(chan struct{}, 1) })
+	select {
+	case c.turn <- struct{}{}:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (c *Client) release() { <-c.turn }
+
 // Call a method; result is decoded into out (may be nil).
-func (c *Client) Call(method string, params map[string]any, out any) error {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+//
+// When ctx ends first, Call returns ctx's error but leaves the sidecar alone: the request
+// may already be running, and stopping Python halfway through a config write is worse than
+// letting it finish. Its late answer is skipped by the next call. A request still waiting
+// for its turn when ctx ends is never sent.
+func (c *Client) Call(ctx context.Context, method string, params map[string]any, out any) error {
+	if err := c.acquire(ctx); err != nil {
+		return err
+	}
+	defer c.release()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := c.ensure(); err != nil {
 		return err
 	}
@@ -142,6 +172,8 @@ func (c *Client) Call(method string, params map[string]any, out any) error {
 				return json.Unmarshal(resp.Result, out)
 			}
 			return nil
+		case <-ctx.Done():
+			return ctx.Err()
 		case <-timer.C:
 			c.reset()
 			return fmt.Errorf("%w: no answer to %s in %s", ErrUnavailable, method, timeout)
@@ -149,10 +181,10 @@ func (c *Client) Call(method string, params map[string]any, out any) error {
 	}
 }
 
-// Close stops the sidecar.
+// Close stops the sidecar, after the call in progress.
 func (c *Client) Close() {
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	_ = c.acquire(context.Background())
+	defer c.release()
 	if c.cmd != nil {
 		close(c.quit)
 		_ = c.stdin.Close()

@@ -125,9 +125,19 @@ func newEnv(t *testing.T, password string) *env {
 	return &env{root: root, api: a, server: srv}
 }
 
+// get url with the test's context, so it ends with the test.
+func get(t *testing.T, url string) (*http.Response, error) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	return http.DefaultClient.Do(req)
+}
+
 func (e *env) do(t *testing.T, method, path string, body string, headers ...string) (int, map[string]any) {
 	t.Helper()
-	req, _ := http.NewRequest(method, e.server.URL+path, strings.NewReader(body))
+	req, _ := http.NewRequestWithContext(t.Context(), method, e.server.URL+path, strings.NewReader(body))
 	if body != "" {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -256,7 +266,7 @@ func TestConfigEndpoints(t *testing.T) {
 	if code, body := patch("busy"); code != 503 || errCode(body) != "config_busy" {
 		t.Fatalf("busy %d %v", code, body)
 	}
-	req, _ := http.NewRequest(http.MethodPatch, e.server.URL+"/api/v1/instances/alas/config", strings.NewReader("{}"))
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPatch, e.server.URL+"/api/v1/instances/alas/config", strings.NewReader("{}"))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
@@ -300,7 +310,7 @@ func TestHealthDetails(t *testing.T) {
 
 func TestEventsStream(t *testing.T) {
 	e := newEnv(t, "")
-	resp, err := http.Get(e.server.URL + "/api/v1/events") //nolint:bodyclose // closed by the defer below; the reading goroutine misleads the linter
+	resp, err := get(t, e.server.URL+"/api/v1/events") //nolint:bodyclose // closed by the defer below; the reading goroutine misleads the linter
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -344,7 +354,8 @@ func TestEventsStream(t *testing.T) {
 func TestDashboard(t *testing.T) {
 	e := newEnv(t, "")
 	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-	resp, err := client.Get(e.server.URL + "/dashboard")
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, e.server.URL+"/dashboard", nil)
+	resp, err := client.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +364,7 @@ func TestDashboard(t *testing.T) {
 		t.Fatalf("redirect %d", resp.StatusCode)
 	}
 	get := func(path, accept string) (int, string, http.Header) {
-		req, _ := http.NewRequest(http.MethodGet, e.server.URL+path, nil)
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, e.server.URL+path, nil)
 		if accept != "" {
 			req.Header.Set("Accept", accept)
 		}

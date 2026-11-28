@@ -1,6 +1,7 @@
 package health
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -125,38 +126,38 @@ func TestStall(t *testing.T) {
 
 func TestCrashRestartWithBackoffAndGiveUp(t *testing.T) {
 	m, svc, c := setup(t, crashed())
-	m.Tick()
+	m.Tick(t.Context())
 	if h := healthOf(m); h.State != "crashed" || h.Recovery.NextAttemptAt == nil || len(svc.recovered) != 0 {
 		t.Fatalf("first tick %+v", h)
 	}
 	c.advance(31 * time.Second)
-	m.Tick()
+	m.Tick(t.Context())
 	if len(svc.recovered) != 1 || m.Restarts() != 1 {
 		t.Fatalf("not restarted after the backoff: %v", svc.recovered)
 	}
 	// It crashes again: the next delay is 120s
 	for attempt, delay := range []time.Duration{120 * time.Second, 300 * time.Second} {
 		svc.status = crashed()
-		m.Tick()
+		m.Tick(t.Context())
 		c.advance(delay - time.Second)
-		m.Tick()
+		m.Tick(t.Context())
 		if len(svc.recovered) != attempt+1 {
 			t.Fatalf("restarted before %s", delay)
 		}
 		c.advance(2 * time.Second)
-		m.Tick()
+		m.Tick(t.Context())
 		if len(svc.recovered) != attempt+2 {
 			t.Fatalf("not restarted after %s", delay)
 		}
 	}
 	svc.status = crashed()
-	m.Tick()
+	m.Tick(t.Context())
 	h := healthOf(m)
 	if !h.Recovery.GaveUp || h.Recovery.RestartsLastHour != 3 {
 		t.Fatalf("did not give up: %+v", h.Recovery)
 	}
 	c.advance(time.Hour)
-	m.Tick()
+	m.Tick(t.Context())
 	if len(svc.recovered) != 3 {
 		t.Fatal("restarted after giving up")
 	}
@@ -164,7 +165,7 @@ func TestCrashRestartWithBackoffAndGiveUp(t *testing.T) {
 	started := timeutil.ISO(c.now.Add(time.Second))
 	svc.status = worker.Status{ID: "alas", State: "running", StartedAt: &started}
 	c.advance(2 * time.Second)
-	m.Tick()
+	m.Tick(t.Context())
 	if healthOf(m).Recovery.GaveUp {
 		t.Fatal("manual start did not reset gaveUp")
 	}
@@ -178,17 +179,17 @@ func TestNoRecoveryWhenDisabledOrTakeover(t *testing.T) {
 	if _, err := m.Policy.Update(map[string]any{"instances": map[string]any{"alas": map[string]any{"autoRestart": false}}}); err != nil {
 		t.Fatal(err)
 	}
-	m.Tick()
+	m.Tick(t.Context())
 	c.advance(time.Hour)
-	m.Tick()
+	m.Tick(t.Context())
 	if len(svc.recovered) != 0 {
 		t.Fatal("restarted with autoRestart off")
 	}
 
 	m, svc, c = setup(t, worker.Status{ID: "alas", State: "failed", ExitCode: intp(10)})
-	m.Tick()
+	m.Tick(t.Context())
 	c.advance(time.Hour)
-	m.Tick()
+	m.Tick(t.Context())
 	if len(svc.recovered) != 0 || healthOf(m).State != "human_takeover" {
 		t.Fatal("human takeover was restarted")
 	}
@@ -199,16 +200,16 @@ func TestStallRestartOnlyWhenEnabled(t *testing.T) {
 	old := timeutil.ISO(time.Date(2025, 12, 31, 0, 0, 0, 0, time.UTC))
 	m, svc, c := setup(t, worker.Status{ID: "alas", State: "running", CurrentTask: &task, LastActivityAt: &old})
 	svc.after = "running"
-	m.Tick()
+	m.Tick(t.Context())
 	c.advance(time.Hour)
-	m.Tick()
+	m.Tick(t.Context())
 	if len(svc.recovered) != 0 {
 		t.Fatal("stall restarted while restartOnStall is off")
 	}
 	m.Policy.Update(map[string]any{"instances": map[string]any{"alas": map[string]any{"restartOnStall": true}}})
-	m.Tick()
+	m.Tick(t.Context())
 	c.advance(31 * time.Second)
-	m.Tick()
+	m.Tick(t.Context())
 	if len(svc.recovered) != 1 || svc.recovered[0] != "restart" {
 		t.Fatalf("recovered %v", svc.recovered)
 	}
@@ -222,27 +223,27 @@ func TestLoginFailureWakesHourlyThenGivesUp(t *testing.T) {
 	}
 	svc.after = "running"
 	retry()
-	m.Tick()
+	m.Tick(t.Context())
 	h := healthOf(m)
 	if h.State != "waiting_retry" || h.Recovery.PendingReason == nil || *h.Recovery.PendingReason != "waiting_retry" {
 		t.Fatalf("health %+v", h)
 	}
 	c.advance(59 * time.Minute)
-	m.Tick()
+	m.Tick(t.Context())
 	if len(svc.recovered) != 0 {
 		t.Fatal("woken too early")
 	}
 	c.advance(2 * time.Minute)
-	m.Tick()
+	m.Tick(t.Context())
 	if len(svc.recovered) != 1 {
 		t.Fatal("not woken after an hour")
 	}
 	// It keeps failing to log in for a day
 	for range 30 {
 		retry()
-		m.Tick()
+		m.Tick(t.Context())
 		c.advance(61 * time.Minute)
-		m.Tick()
+		m.Tick(t.Context())
 	}
 	if !healthOf(m).Recovery.GaveUp {
 		t.Fatal("did not give up after a day")
@@ -290,7 +291,7 @@ func TestChecks(t *testing.T) {
 	if c := m.Checks(); c.Status != "warn" {
 		t.Fatalf("before the first tick: %+v", c)
 	}
-	m.Tick()
+	m.Tick(t.Context())
 	c := m.Checks()
 	if c.Status != "fail" || c.Checks[len(c.Checks)-1].Name != "instance:alas" {
 		t.Fatalf("checks %+v", c)
@@ -300,9 +301,15 @@ func TestChecks(t *testing.T) {
 func TestBackgroundLoopStops(t *testing.T) {
 	m, _, _ := setup(t, worker.Status{ID: "alas", State: "stopped"})
 	m.Interval = 10 * time.Millisecond
-	m.Start()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		m.Run(ctx)
+	}()
 	time.Sleep(50 * time.Millisecond)
-	m.Stop()
+	cancel()
+	<-done
 	if m.InstanceHealth("alas") == nil {
 		t.Fatal("loop never ticked")
 	}
@@ -317,7 +324,7 @@ func TestRestartsCanBeReadDuringTicks(t *testing.T) {
 		for range 20 {
 			svc.status = crashed()
 			c.advance(10 * time.Minute)
-			m.Tick()
+			m.Tick(t.Context())
 		}
 	}()
 	for {
@@ -330,5 +337,22 @@ func TestRestartsCanBeReadDuringTicks(t *testing.T) {
 		default:
 			_ = m.Restarts()
 		}
+	}
+}
+
+// After shutdown began (ctx ended) a tick still classifies, but starts no recovery.
+func TestNoRecoveryOnceCancelled(t *testing.T) {
+	m, svc, c := setup(t, crashed())
+	m.Tick(t.Context())
+	c.advance(31 * time.Second)
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	m.Tick(cancelled)
+	if len(svc.recovered) != 0 || healthOf(m).State != StateCrashed {
+		t.Fatalf("recovered %v during shutdown, health %+v", svc.recovered, healthOf(m))
+	}
+	m.Tick(t.Context())
+	if len(svc.recovered) != 1 {
+		t.Fatalf("not recovered after the shutdown was called off: %v", svc.recovered)
 	}
 }

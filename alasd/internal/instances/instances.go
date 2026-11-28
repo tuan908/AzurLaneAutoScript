@@ -4,6 +4,7 @@ package instances
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -188,7 +189,7 @@ func (s *Service) Logs(id string, after int64, limit int) (worker.LogChunk, erro
 }
 
 // Tasks of an instance, with the task the worker runs now as "running".
-func (s *Service) Tasks(id string) (Tasks, error) {
+func (s *Service) Tasks(ctx context.Context, id string) (Tasks, error) {
 	if err := s.Require(id); err != nil {
 		return Tasks{}, err
 	}
@@ -200,7 +201,7 @@ func (s *Service) Tasks(id string) (Tasks, error) {
 		Pending []Task `json:"pending"`
 		Waiting []Task `json:"waiting"`
 	}
-	if err := s.Config.Call("tasks", map[string]any{"instance": id}, &queue); err != nil {
+	if err := s.Config.Call(ctx, "tasks", map[string]any{"instance": id}, &queue); err != nil {
 		return out, err
 	}
 	pending, waiting := append([]Task{}, queue.Pending...), append([]Task{}, queue.Waiting...)

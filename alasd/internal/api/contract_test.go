@@ -258,7 +258,7 @@ func TestResponsesMatchContract(t *testing.T) {
 			if !ok {
 				continue // the event stream, checked by TestEventsMatchContract
 			}
-			req, _ := http.NewRequest(c.method, e.server.URL+path, strings.NewReader(requestBodies[c.op.OperationID]))
+			req, _ := http.NewRequestWithContext(t.Context(), c.method, e.server.URL+path, strings.NewReader(requestBodies[c.op.OperationID]))
 			if body := requestBodies[c.op.OperationID]; body != "" {
 				req.Header.Set("Content-Type", "application/json")
 			}
@@ -290,7 +290,7 @@ func TestEventsMatchContract(t *testing.T) {
 	doc := loadContract(t)
 	v := &validator{schemas: doc.Components.Schemas}
 	e := newEnv(t, "")
-	resp, err := http.Get(e.server.URL + "/api/v1/events")
+	resp, err := get(t, e.server.URL+"/api/v1/events")
 	if err != nil {
 		t.Fatal(err)
 	}

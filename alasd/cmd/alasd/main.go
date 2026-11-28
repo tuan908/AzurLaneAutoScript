@@ -20,7 +20,6 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -69,6 +68,10 @@ func run() error {
 	// `--run alas alas2` as control_server.py accepted it
 	runs = append(runs, flag.Args()...)
 
+	// Ctrl+C or SIGTERM ends ctx, also during startup
+	ctx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
+
 	absRoot, err := filepath.Abs(*root)
 	if err != nil {
 		return err
@@ -90,7 +93,10 @@ func run() error {
 		Password *string  `json:"password"`
 		Run      []string `json:"run"`
 	}
-	if err := config.Call("deploy", nil, &deploy); err != nil {
+	if err := config.Call(ctx, "deploy", nil, &deploy); err != nil {
+		if ctx.Err() != nil {
+			return nil // stopped while starting
+		}
 		log.Printf("Cannot read config/deploy.yaml: %v", err)
 	}
 	password := *key
@@ -113,14 +119,13 @@ func run() error {
 	monitor := health.NewMonitor(service, health.NewPolicyStore(absRoot))
 	service.Health = monitor.InstanceHealth
 
-	var shuttingDown atomic.Bool
 	server := api.New(&api.API{
 		Root: absRoot, Service: service, Config: config, Monitor: monitor, Password: password,
-		ShuttingDown: shuttingDown.Load,
 	})
 
 	addr := net.JoinHostPort(*host, strconv.Itoa(*port))
-	listener, err := net.Listen("tcp", addr)
+	var lc net.ListenConfig
+	listener, err := lc.Listen(ctx, "tcp", addr)
 	if err != nil {
 		return fmt.Errorf("cannot listen on %s: %w", addr, err)
 	}
@@ -130,17 +135,25 @@ func run() error {
 		// Idle keep-alive connections are closed; event streams are not idle
 		IdleTimeout: 2 * time.Minute,
 	}
+	// Shutdown waits for open requests; event streams would never end by themselves
+	httpServer.RegisterOnShutdown(server.CloseStreams)
 	log.Printf("ALAS control server on http://%s/dashboard/ (root %s, python %s, password %t)",
 		addr, absRoot, py, password != "")
 
-	monitor.Start()
+	// The monitor has its own context: it must stop before the workers do, so a shutdown is
+	// never "recovered".
+	monitorCtx, stopMonitor := context.WithCancel(ctx)
+	defer stopMonitor()
+	monitorDone := make(chan struct{})
+	go func() {
+		defer close(monitorDone)
+		monitor.Run(monitorCtx)
+	}()
 	startInstances(service, runs, absRoot)
 
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- httpServer.Serve(listener) }()
 
-	ctx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stopSignals()
 	select {
 	case <-ctx.Done():
 		log.Printf("Shutting down: %v", context.Cause(ctx))
@@ -150,9 +163,8 @@ func run() error {
 		}
 	}
 
-	// Event streams end first, then recovery stops before the workers, so a shutdown is never "recovered"
-	shuttingDown.Store(true)
-	monitor.Stop()
+	stopMonitor()
+	<-monitorDone
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	_ = httpServer.Shutdown(shutdown)
 	cancel()

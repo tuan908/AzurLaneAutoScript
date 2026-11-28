@@ -48,8 +48,9 @@ func requestIDServer() http.Handler {
 	return withRequestID(mux)
 }
 
-func call(h http.Handler, method, path, id string, auth bool) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, nil)
+func call(t *testing.T, h http.Handler, method, path, id string, auth bool) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequestWithContext(t.Context(), method, path, nil)
 	if id != "" {
 		req.Header.Set(RequestIDHeader, id)
 	}
@@ -65,7 +66,7 @@ func TestRequestIDIsKeptOrMadeUp(t *testing.T) {
 	captureLog(t)
 	h := requestIDServer()
 
-	rec := call(h, "GET", Prefix+"/ok", "dash-1a2b", true)
+	rec := call(t, h, "GET", Prefix+"/ok", "dash-1a2b", true)
 	if got := rec.Header().Get(RequestIDHeader); got != "dash-1a2b" {
 		t.Fatalf("echoed %q", got)
 	}
@@ -73,7 +74,7 @@ func TestRequestIDIsKeptOrMadeUp(t *testing.T) {
 		t.Fatalf("handler saw another ID: %s", rec.Body)
 	}
 	for _, sent := range []string{"", "has space", "x\ny", strings.Repeat("a", 65)} {
-		got := call(h, "GET", Prefix+"/ok", sent, true).Header().Get(RequestIDHeader)
+		got := call(t, h, "GET", Prefix+"/ok", sent, true).Header().Get(RequestIDHeader)
 		if !regexp.MustCompile(`^[0-9a-f]{16}$`).MatchString(got) {
 			t.Errorf("sent %q, got %q, want a fresh ID", sent, got)
 		}
@@ -84,13 +85,13 @@ func TestAccessLogShowsFailuresAndWritesOnly(t *testing.T) {
 	out := captureLog(t)
 	h := requestIDServer()
 
-	call(h, "GET", Prefix+"/ok?after=3", "quiet", true)
-	call(h, "GET", Prefix+"/stream", "stream", true)
-	call(h, "GET", "/dashboard/missing", "files", true)
-	call(h, "GET", Prefix+"/missing", "r-404", true)
-	call(h, "POST", Prefix+"/boom", "r-500", true)
-	call(h, "POST", Prefix+"/start", "r-write", true)
-	call(h, "GET", Prefix+"/ok", "r-401", false)
+	call(t, h, "GET", Prefix+"/ok?after=3", "quiet", true)
+	call(t, h, "GET", Prefix+"/stream", "stream", true)
+	call(t, h, "GET", "/dashboard/missing", "files", true)
+	call(t, h, "GET", Prefix+"/missing", "r-404", true)
+	call(t, h, "POST", Prefix+"/boom", "r-500", true)
+	call(t, h, "POST", Prefix+"/start", "r-write", true)
+	call(t, h, "GET", Prefix+"/ok", "r-401", false)
 
 	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
 	pattern := regexp.MustCompile(`^\[http\] (\S+) (\S+ \S+) → (\d+) in \S+(?:: (.*))?$`)
@@ -115,14 +116,14 @@ func TestAccessLogShowsFailuresAndWritesOnly(t *testing.T) {
 
 func TestStreamsStillFlush(t *testing.T) {
 	captureLog(t)
-	if rec := call(requestIDServer(), "GET", Prefix+"/stream", "", true); rec.Code != 200 || !rec.Flushed {
+	if rec := call(t, requestIDServer(), "GET", Prefix+"/stream", "", true); rec.Code != 200 || !rec.Flushed {
 		t.Fatalf("status %d, flushed %t", rec.Code, rec.Flushed)
 	}
 }
 
 func TestSlowReadsAreLogged(t *testing.T) {
-	get := httptest.NewRequest(http.MethodGet, Prefix+"/instances", nil)
-	events := httptest.NewRequest(http.MethodGet, Prefix+"/events", nil)
+	get := httptest.NewRequestWithContext(t.Context(), http.MethodGet, Prefix+"/instances", nil)
+	events := httptest.NewRequestWithContext(t.Context(), http.MethodGet, Prefix+"/events", nil)
 	cases := []struct {
 		req     *http.Request
 		elapsed time.Duration

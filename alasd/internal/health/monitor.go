@@ -13,6 +13,7 @@
 package health
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"os"
@@ -156,7 +157,7 @@ type Service interface {
 }
 
 // Monitor checks the instances every Interval and recovers them within the policy.
-// Build it with NewMonitor; Start and Stop run the background loop.
+// Build it with NewMonitor; Run is the background loop.
 type Monitor struct {
 	Service  Service
 	Policy   *PolicyStore
@@ -170,8 +171,6 @@ type Monitor struct {
 	lastTickAt *time.Time
 	lastError  string
 	restarts   int // successful automatic restarts, for the metrics
-	stop       chan struct{}
-	done       chan struct{}
 }
 
 // NewMonitor of the instances of service, under the policy of the store.
@@ -180,58 +179,35 @@ func NewMonitor(service Service, policy *PolicyStore) *Monitor {
 		recovery: map[string]*recovery{}, health: map[string]InstanceHealth{}}
 }
 
-// Start checking in the background.
-func (m *Monitor) Start() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.stop != nil {
-		return
-	}
-	m.stop, m.done = make(chan struct{}), make(chan struct{})
-	go m.loop(m.stop, m.done)
-}
-
-// Stop checking and recovering. Called before the server stops its workers.
-func (m *Monitor) Stop() {
-	m.mu.Lock()
-	stop, done := m.stop, m.done
-	m.stop = nil
-	m.mu.Unlock()
-	if stop != nil {
-		close(stop)
-		<-done
-	}
-}
-
-func (m *Monitor) stopping() bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.stop == nil && m.done != nil
-}
-
-func (m *Monitor) loop(stop, done chan struct{}) {
-	defer close(done)
+// Run checks every Interval until ctx ends. Cancel ctx before stopping the workers: a
+// recovery never starts after that, so a shutdown is never "recovered".
+func (m *Monitor) Run(ctx context.Context) {
+	ticker := time.NewTicker(m.Interval)
+	defer ticker.Stop()
 	for {
-		func() {
-			defer func() {
-				if r := recover(); r != nil {
-					m.mu.Lock()
-					m.lastError = fmt.Sprint(r)
-					m.mu.Unlock()
-					log.Printf("health monitor: %v", r)
-				}
-			}()
-			m.Tick()
-			m.mu.Lock()
-			m.lastError = ""
-			m.mu.Unlock()
-		}()
+		m.safeTick(ctx)
 		select {
-		case <-stop:
+		case <-ctx.Done():
 			return
-		case <-time.After(m.Interval):
+		case <-ticker.C:
 		}
 	}
+}
+
+// safeTick runs one Tick; a panic is reported as a failed check instead of ending the loop.
+func (m *Monitor) safeTick(ctx context.Context) {
+	defer func() {
+		if r := recover(); r != nil {
+			m.mu.Lock()
+			m.lastError = fmt.Sprint(r)
+			m.mu.Unlock()
+			log.Printf("health monitor: %v", r)
+		}
+	}()
+	m.Tick(ctx)
+	m.mu.Lock()
+	m.lastError = ""
+	m.mu.Unlock()
 }
 
 func (m *Monitor) record(id string, action Action, reason Reason, detail string) {
@@ -306,8 +282,9 @@ func (m *Monitor) classify(s worker.Status, policy InstancePolicy, now time.Time
 	return classified{StateOK, "Running " + *s.CurrentTask}
 }
 
-// Tick checks every instance once and recovers what the policy allows.
-func (m *Monitor) Tick() {
+// Tick checks every instance once and recovers what the policy allows. Once ctx has ended
+// it still checks, but starts no recovery.
+func (m *Monitor) Tick(ctx context.Context) {
 	now := m.Clock()
 	policy := m.Policy.Get()
 	backoff := policy.BackoffSeconds
@@ -372,13 +349,13 @@ func (m *Monitor) Tick() {
 			m.record(id, n.action, n.reason, n.detail)
 		}
 
-		if wake && !m.stopping() {
+		if wake && ctx.Err() == nil {
 			if restarted := m.wake(s, rec); restarted != nil {
 				h = m.classify(*restarted, ip, now)
 			}
 		}
 		if wants != "" && !gaveUp {
-			if restarted := m.maybeRestart(s, wants, h, rec, now, policy.MaxRestartsPerHour, backoff); restarted != nil {
+			if restarted := m.maybeRestart(ctx, s, wants, h, rec, now, policy.MaxRestartsPerHour, backoff); restarted != nil {
 				h = m.classify(*restarted, ip, now)
 			}
 		}
@@ -391,7 +368,7 @@ func (m *Monitor) Tick() {
 	m.mu.Unlock()
 }
 
-func (m *Monitor) maybeRestart(s worker.Status, reason Reason, h classified, rec *recovery, now time.Time,
+func (m *Monitor) maybeRestart(ctx context.Context, s worker.Status, reason Reason, h classified, rec *recovery, now time.Time,
 	maxRestarts int, backoff []int) *worker.Status {
 	id := s.ID
 	m.mu.Lock()
@@ -419,7 +396,7 @@ func (m *Monitor) maybeRestart(s worker.Status, reason Reason, h classified, rec
 		m.record(id, ActionGaveUp, reason, fmt.Sprintf("%d restarts within an hour, start it manually", maxRestarts))
 		return nil
 	}
-	if !due || m.stopping() {
+	if !due || ctx.Err() != nil {
 		return nil
 	}
 	result, err := m.Service.Recover(s, reason == ReasonStalled)

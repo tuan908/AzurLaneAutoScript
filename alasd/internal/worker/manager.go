@@ -224,7 +224,8 @@ func (m *Manager) start(fn string) (bool, error) {
 	}()
 
 	argv := m.command(fn)
-	cmd := exec.Command(argv[0], argv[1:]...)
+	// Not CommandContext: a worker runs until Stop, not as long as the request that started it
+	cmd := exec.Command(argv[0], argv[1:]...) //nolint:noctx // lives until Stop, which ends it gracefully
 	cmd.Dir = m.cfg.Root
 	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8", "PYTHONUNBUFFERED=1")
 	proc.Detach(cmd)

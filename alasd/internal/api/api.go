@@ -8,6 +8,7 @@
 package api
 
 import (
+	"context"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -47,23 +48,27 @@ type API struct {
 	Config   *sidecar.Client // nil disables config endpoints
 	Monitor  *health.Monitor // nil disables recovery endpoints
 	Password string
-	// ShuttingDown ends the event streams
-	ShuttingDown func() bool
 
+	// streams lives as long as the event streams may: CloseStreams ends it. A server
+	// lifetime, not a request scope, hence kept here.
+	streams          context.Context
+	closeStreams     context.CancelFunc
 	startedAt        time.Time
 	streamID         string
 	eventConnections atomic.Int64
 }
 
-// New completes a configured API: start time, stream ID, defaults.
+// New completes a configured API: start time, stream ID.
 func New(a *API) *API {
 	a.startedAt = time.Now()
 	a.streamID = fmt.Sprintf("%x", time.Now().UnixNano())
-	if a.ShuttingDown == nil {
-		a.ShuttingDown = func() bool { return false }
-	}
+	a.streams, a.closeStreams = context.WithCancel(context.Background())
 	return a
 }
+
+// CloseStreams ends every event stream, now and later. http.Server.Shutdown waits for open
+// requests, and a stream never ends by itself: register this with RegisterOnShutdown.
+func (a *API) CloseStreams() { a.closeStreams() }
 
 // ------------------------------------------------------------ responses
 
@@ -129,6 +134,14 @@ func mapError(err error) *apiError {
 			return badRequest(se.Message)
 		}
 		return errBody(500, "internal", se.Error())
+	}
+	// The client left (or the caller gave up): nobody reads the answer, but the access log
+	// shows it. 499 is nginx's "client closed request".
+	if errors.Is(err, context.Canceled) {
+		return errBody(499, "client_closed_request", "The request was cancelled")
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return errBody(http.StatusGatewayTimeout, "timeout", "The request took too long")
 	}
 	if errors.Is(err, sidecar.ErrUnavailable) {
 		return errBody(503, "config_unavailable", err.Error())
@@ -424,7 +437,7 @@ func (a *API) logs(w http.ResponseWriter, r *http.Request) (int, any, error) {
 }
 
 func (a *API) tasks(w http.ResponseWriter, r *http.Request) (int, any, error) {
-	t, err := a.Service.Tasks(r.PathValue("id"))
+	t, err := a.Service.Tasks(r.Context(), r.PathValue("id"))
 	return 200, t, err
 }
 
@@ -445,7 +458,7 @@ func (a *API) configSchema(w http.ResponseWriter, r *http.Request) (int, any, er
 		return 0, nil, badRequest("lang must look like en-US")
 	}
 	var out json.RawMessage
-	err := a.Config.Call("schema", map[string]any{"instance": id, "lang": lang}, &out)
+	err := a.Config.Call(r.Context(), "schema", map[string]any{"instance": id, "lang": lang}, &out)
 	return 200, out, err
 }
 
@@ -455,7 +468,7 @@ func (a *API) configRead(w http.ResponseWriter, r *http.Request) (int, any, erro
 		return 0, nil, err
 	}
 	var out json.RawMessage
-	err := a.Config.Call("read", map[string]any{"instance": id}, &out)
+	err := a.Config.Call(r.Context(), "read", map[string]any{"instance": id}, &out)
 	return 200, out, err
 }
 
@@ -480,7 +493,7 @@ func (a *API) configUpdate(w http.ResponseWriter, r *http.Request) (int, any, er
 		return 0, nil, badRequest(`Body must be {"revision": "...", "changes": {"Task.Group.Arg": value}}`)
 	}
 	var out json.RawMessage
-	err = a.Config.Call("update", map[string]any{"instance": id, "revision": rev, "changes": obj["changes"]}, &out)
+	err = a.Config.Call(r.Context(), "update", map[string]any{"instance": id, "revision": rev, "changes": obj["changes"]}, &out)
 	return 200, out, err
 }
 
@@ -512,7 +525,7 @@ func (a *API) createProfile(w http.ResponseWriter, r *http.Request) (int, any, e
 			}
 		}
 	}
-	if err := a.Config.Call("create", map[string]any{"instance": id, "source": source}, nil); err != nil {
+	if err := a.Config.Call(r.Context(), "create", map[string]any{"instance": id, "source": source}, nil); err != nil {
 		return 0, nil, err
 	}
 	s, err := a.Service.Get(id)

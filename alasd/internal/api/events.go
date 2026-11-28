@@ -1,6 +1,7 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -20,11 +21,16 @@ const (
 // events streams server-sent events. Each connection keeps cursors only (last status key and
 // last log seq per instance) and reads the bounded log tails, so a slow browser never holds
 // memory or blocks a worker. After a reconnect the client refetches the REST snapshot.
+// A stream ends when the client leaves or the server shuts down (CloseStreams).
 func (a *API) events(w http.ResponseWriter, r *http.Request) {
 	if e := a.refuse(r); e != nil {
 		writeJSON(w, e.status, e.body)
 		return
 	}
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+	// Also end with the server: a.streams is its lifetime, which no request context carries
+	defer context.AfterFunc(a.streams, cancel)() //nolint:contextcheck // the server lifetime is deliberately not the request's context
 	a.eventConnections.Add(1)
 	defer a.eventConnections.Add(-1)
 	rc := http.NewResponseController(w)
@@ -63,7 +69,7 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 	}
 	ticker := time.NewTicker(eventsPoll)
 	defer ticker.Stop()
-	for !a.ShuttingDown() {
+	for ctx.Err() == nil {
 		statuses := a.Service.Statuses()
 		active := map[string]bool{}
 		for _, s := range statuses {
@@ -113,7 +119,7 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		select {
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		case <-ticker.C:
 		}
