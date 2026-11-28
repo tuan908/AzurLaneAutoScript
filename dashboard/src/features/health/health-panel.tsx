@@ -4,6 +4,7 @@ import { Metric } from "@/shared/ui/metric";
 import { useNow } from "@/shared/use-now";
 
 import { useWorkspaceStatus } from "../instances/workspace";
+import { ApiMetrics } from "./api-metrics";
 import { recoveryQuery } from "./queries";
 import { RecoveryControls } from "./recovery-controls";
 import { RecoveryHistory } from "./recovery-history";
@@ -63,6 +64,7 @@ export function HealthPanel() {
       <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))]">
         <RecoveryControls status={status} />
         <ServerChecks />
+        <ApiMetrics />
       </div>
 
       <RecoveryHistory instanceId={status.id} />

@@ -13,7 +13,9 @@ declare module "@tanstack/react-query" {
 // https://tkdodo.eu/blog/automatic-query-invalidation-after-mutations
 export function createQueryClient() {
   const queryClient: QueryClient = new QueryClient({
-    defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } },
+    // No query retries: HttpClient's RetryInterceptor already retries the transient failures
+    // (network, timeouts, 502/503/504). Retrying a 4xx or a bad response would not help.
+    defaultOptions: { queries: { retry: false, refetchOnWindowFocus: true } },
     mutationCache: new MutationCache({
       onSuccess: (_data, _variables, _context, mutation) => {
         // Not returned: the mutation settles without waiting for refetches. A mutation that must

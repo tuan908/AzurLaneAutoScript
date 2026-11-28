@@ -17,6 +17,8 @@
 // Spring decodes into a class; here `body` takes a zod schema and validates the response.
 import * as z from "zod";
 
+import { OBSERVATION, ObservationScope, type ObservationHandler } from "./http-observation";
+
 export type HttpMethod = "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type HttpHeaders = Record<string, string>;
 export type UriVariables = readonly unknown[] | Readonly<Record<string, unknown>>;
@@ -25,8 +27,12 @@ export type UriVariables = readonly unknown[] | Readonly<Record<string, unknown>
 export interface HttpRequest {
   readonly method: HttpMethod;
   readonly uri: string;
+  /** The path template before expansion, e.g. `/instances/{id}/logs`: a low-cardinality name. */
+  readonly uriTemplate: string;
   readonly headers: Readonly<HttpHeaders>;
   readonly signal?: AbortSignal;
+  /** Per-request settings for interceptors (`.attribute()`); never sent. */
+  readonly attributes: Readonly<Record<string, unknown>>;
 }
 
 export interface ResponseEntity<T> {
@@ -96,7 +102,8 @@ function expand(template: string, variables: UriVariables): string {
 
 /** Builds a URI from a path template and query parameters, encoding every value. */
 export class UriBuilder {
-  private template = "";
+  /** The path template so far, without query parameters. */
+  template = "";
   private readonly query = new URLSearchParams();
 
   path(template: string): this {
@@ -134,6 +141,7 @@ interface ClientConfig {
   readonly defaultHeaders: Readonly<HttpHeaders>;
   readonly interceptors: readonly ClientHttpRequestInterceptor[];
   readonly statusHandlers: readonly StatusHandler[];
+  readonly observationHandlers: readonly ObservationHandler[];
   readonly fetch: typeof fetch;
 }
 
@@ -205,6 +213,7 @@ export class HttpClientBuilder {
   private readonly headers: HttpHeaders;
   private readonly interceptors: ClientHttpRequestInterceptor[];
   private readonly statusHandlers: StatusHandler[];
+  private readonly observationHandlers: ObservationHandler[];
   private transport: typeof fetch | undefined;
 
   constructor(from?: ClientConfig) {
@@ -212,6 +221,7 @@ export class HttpClientBuilder {
     this.headers = { ...from?.defaultHeaders };
     this.interceptors = [...(from?.interceptors ?? [])];
     this.statusHandlers = [...(from?.statusHandlers ?? [])];
+    this.observationHandlers = [...(from?.observationHandlers ?? [])];
     this.transport = from?.fetch;
   }
 
@@ -236,6 +246,12 @@ export class HttpClientBuilder {
     return this;
   }
 
+  /** Receives an observation of every call: timing, status, outcome, retries. */
+  observationHandler(handler: ObservationHandler): this {
+    this.observationHandlers.push(handler);
+    return this;
+  }
+
   /** The transport; defaults to the global fetch, looked up on every call. */
   fetch(transport: typeof fetch): this {
     this.transport = transport;
@@ -248,6 +264,7 @@ export class HttpClientBuilder {
       defaultHeaders: { ...this.headers },
       interceptors: [...this.interceptors],
       statusHandlers: [...this.statusHandlers],
+      observationHandlers: [...this.observationHandlers],
       fetch: this.transport ?? ((input, init) => fetch(input, init)),
     });
   }
@@ -259,6 +276,8 @@ export interface RequestHeadersSpec {
   header(name: string, ...values: string[]): this;
   headers(consumer: (headers: HttpHeaders) => void): this;
   accept(...mediaTypes: string[]): this;
+  /** A setting for interceptors, e.g. `.attribute(RETRY_DISABLED, true)`. */
+  attribute(name: string, value: unknown): this;
   /** Cancels the exchange, including reading the body. */
   signal(signal: AbortSignal | undefined): this;
   /** Sends the request, applies status handlers and decodes the body. */
@@ -289,6 +308,8 @@ const PASSTHROUGH = [Blob, FormData, URLSearchParams, ArrayBuffer, ReadableStrea
 
 class DefaultRequestSpec implements RequestBodyUriSpec, RequestBodySpec {
   private target = "";
+  private template = "";
+  private readonly attributeMap: Record<string, unknown> = {};
   private readonly requestHeaders: HttpHeaders;
   private abortSignal: AbortSignal | undefined;
   private payload: { value: unknown } | undefined;
@@ -301,10 +322,12 @@ class DefaultRequestSpec implements RequestBodyUriSpec, RequestBodySpec {
   }
 
   uri(template: string | ((builder: UriBuilder) => string), ...variables: unknown[]): this {
+    const builder = new UriBuilder();
     const relative =
       typeof template === "function"
-        ? template(new UriBuilder())
-        : new UriBuilder().path(template).build(...variables);
+        ? template(builder)
+        : builder.path(template).build(...variables);
+    this.template = builder.template;
     this.target = ABSOLUTE.test(relative) ? relative : this.config.baseUrl + relative;
     return this;
   }
@@ -327,6 +350,11 @@ class DefaultRequestSpec implements RequestBodyUriSpec, RequestBodySpec {
     return this.header("Content-Type", mediaType);
   }
 
+  attribute(name: string, value: unknown): this {
+    this.attributeMap[name] = value;
+    return this;
+  }
+
   signal(signal: AbortSignal | undefined): this {
     this.abortSignal = signal;
     return this;
@@ -338,17 +366,34 @@ class DefaultRequestSpec implements RequestBodyUriSpec, RequestBodySpec {
   }
 
   retrieve(): ResponseSpec {
-    return new DefaultResponseSpec(this.config, () => this.execute());
+    return new DefaultResponseSpec(this.config, (work) => this.observe(work));
   }
 
-  async exchange<T>(
-    handler: (request: HttpRequest, response: Response) => T | Promise<T>,
-  ): Promise<T> {
-    const { request, response } = await this.execute();
-    return handler(request, response);
+  exchange<T>(handler: (request: HttpRequest, response: Response) => T | Promise<T>): Promise<T> {
+    return this.observe(({ request, response }) => handler(request, response));
   }
 
-  private async execute(): Promise<{ request: HttpRequest; response: Response }> {
+  /** Runs one call inside an observation that ends when `work` settles. */
+  private async observe<T>(work: (exchange: Exchange) => T | Promise<T>): Promise<T> {
+    const scope = new ObservationScope(
+      this.config.observationHandlers,
+      this.method,
+      this.target,
+      this.template,
+    );
+    try {
+      const exchange = await this.execute(scope);
+      scope.response(exchange.response);
+      const result = await work(exchange);
+      scope.stop();
+      return result;
+    } catch (error) {
+      scope.stop(error, this.abortSignal);
+      throw error;
+    }
+  }
+
+  private async execute(scope: ObservationScope): Promise<Exchange> {
     const headers = { ...this.requestHeaders };
     let body: BodyInit | undefined;
     if (this.payload !== undefined) {
@@ -364,7 +409,9 @@ class DefaultRequestSpec implements RequestBodyUriSpec, RequestBodySpec {
     const request: HttpRequest = {
       method: this.method,
       uri: this.target,
+      uriTemplate: this.template,
       headers,
+      attributes: { ...this.attributeMap, [OBSERVATION]: scope.observation },
       ...(this.abortSignal ? { signal: this.abortSignal } : {}),
     };
 
@@ -390,6 +437,12 @@ class DefaultRequestSpec implements RequestBodyUriSpec, RequestBodySpec {
 
 // ------------------------------------------------------------------ response spec
 
+interface Exchange {
+  readonly request: HttpRequest;
+  readonly response: Response;
+}
+type Observe = <T>(work: (exchange: Exchange) => T | Promise<T>) => Promise<T>;
+
 export interface ResponseSpec {
   /** Checked before the client's default handlers; the first match wins. */
   onStatus(predicate: StatusPredicate, handler: ErrorHandler): this;
@@ -403,7 +456,7 @@ class DefaultResponseSpec implements ResponseSpec {
 
   constructor(
     private readonly config: ClientConfig,
-    private readonly execute: () => Promise<{ request: HttpRequest; response: Response }>,
+    private readonly observe: Observe,
   ) {}
 
   onStatus(predicate: StatusPredicate, handler: ErrorHandler): this {
@@ -415,30 +468,33 @@ class DefaultResponseSpec implements ResponseSpec {
     return (await this.toEntity(schema)).body;
   }
 
-  async toEntity<S extends z.ZodType>(schema: S): Promise<ResponseEntity<z.output<S>>> {
-    const { request, response } = await this.checked();
-    const text = await response.text();
-    const json: unknown = text === "" ? undefined : JSON.parse(text);
-    const parsed = schema.safeParse(json);
-    if (!parsed.success) {
-      throw new ApiError(
-        response.status,
-        "invalid_response",
-        `Unexpected response from ${request.method} ${request.uri}:\n${z.prettifyError(parsed.error)}`,
-        { issues: parsed.error.issues },
-      );
-    }
-    return { status: response.status, headers: response.headers, body: parsed.data };
+  toEntity<S extends z.ZodType>(schema: S): Promise<ResponseEntity<z.output<S>>> {
+    return this.observe(async (exchange) => {
+      const { request, response } = await this.checked(exchange);
+      const text = await response.text();
+      const json: unknown = text === "" ? undefined : JSON.parse(text);
+      const parsed = schema.safeParse(json);
+      if (!parsed.success) {
+        throw new ApiError(
+          response.status,
+          "invalid_response",
+          `Unexpected response from ${request.method} ${request.uri}:\n${z.prettifyError(parsed.error)}`,
+          { issues: parsed.error.issues },
+        );
+      }
+      return { status: response.status, headers: response.headers, body: parsed.data };
+    });
   }
 
-  async toBodilessEntity(): Promise<ResponseEntity<void>> {
-    const { response } = await this.checked();
-    await response.body?.cancel();
-    return { status: response.status, headers: response.headers, body: undefined };
+  toBodilessEntity(): Promise<ResponseEntity<void>> {
+    return this.observe(async (exchange) => {
+      const { response } = await this.checked(exchange);
+      await response.body?.cancel();
+      return { status: response.status, headers: response.headers, body: undefined };
+    });
   }
 
-  private async checked() {
-    const exchange = await this.execute();
+  private async checked(exchange: Exchange) {
     const { request, response } = exchange;
     const handlers = [...this.handlers, ...this.config.statusHandlers, fallbackStatusHandler];
     const match = handlers.find(({ predicate }) => predicate(response.status));

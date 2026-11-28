@@ -1,6 +1,12 @@
 // The API's composition root: one configured HttpClient and the services built on it.
 // Features import the service instances from here; the HTTP machinery is api/http-client.ts.
 import { ApiError, asRecord, BearerTokenInterceptor, HttpClient, HttpStatus } from "./http-client";
+import { RetryInterceptor, TimeoutInterceptor } from "./http-interceptors";
+import {
+  ConsoleObservationHandler,
+  HttpMetrics,
+  PerformanceObservationHandler,
+} from "./http-observation";
 import { ApiErrorBodySchema } from "./schemas";
 import { ConfigService } from "./services/config-service";
 import { EventService } from "./services/event-service";
@@ -9,6 +15,7 @@ import { InstanceService } from "./services/instance-service";
 import { RecoveryService } from "./services/recovery-service";
 
 export { ApiError } from "./http-client";
+export type { RouteMetrics } from "./http-observation";
 export type { InstanceAction } from "./services/instance-service";
 export type {
   ConfigField,
@@ -64,11 +71,22 @@ async function apiErrorHandler(
     : new ApiError(response.status, "http_error", response.statusText, asRecord(body));
 }
 
-export const httpClient = HttpClient.builder()
+/** Per-route call metrics of this dashboard session, shown on the health page. */
+export const httpMetrics = new HttpMetrics();
+
+// Interceptors run outermost first: the token is read once per call, every retry attempt gets
+// its own 15 s deadline for the response headers. Only idempotent requests are retried.
+const builder = HttpClient.builder()
   .baseUrl(API)
   .requestInterceptor(new BearerTokenInterceptor(() => getToken() || memoryToken))
+  .requestInterceptor(new RetryInterceptor({ maxAttempts: 3, initialDelayMs: 300 }))
+  .requestInterceptor(new TimeoutInterceptor(15_000))
   .defaultStatusHandler(HttpStatus.isError, apiErrorHandler)
-  .build();
+  .observationHandler(httpMetrics)
+  .observationHandler(new ConsoleObservationHandler(import.meta.env.DEV));
+if (import.meta.env.DEV) builder.observationHandler(new PerformanceObservationHandler());
+
+export const httpClient = builder.build();
 
 export const healthService = new HealthService(httpClient);
 export const instanceService = new InstanceService(httpClient);
