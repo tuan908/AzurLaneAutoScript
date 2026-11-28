@@ -101,7 +101,7 @@ function TaskRow({
       className={`flex items-center gap-3 border-t border-edge first:border-t-0 ${changed ? "bg-warn-soft/60" : ""}`}
     >
       <SdkButton
-        className="flex! h-auto! min-w-0 flex-1 items-center gap-3 rounded-none! border-0! bg-transparent! py-3 pl-4.5 text-left whitespace-normal! hover:bg-fill!"
+        className="flex h-auto min-w-0 flex-1 items-center gap-3 rounded-none border-0 bg-transparent py-3 pl-4.5 text-left whitespace-normal hover:bg-fill"
         onClick={onOpen}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">

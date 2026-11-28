@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { twMerge } from "tailwind-merge";
 
+import { cn } from "./cn";
 import { toneDot } from "./status-badge";
 
 export function Chip({
@@ -17,8 +17,8 @@ export function Chip({
   return (
     <span
       title={title}
-      className={twMerge(
-        "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-fill px-2.5 text-[12.5px] text-secondary [&_strong]:font-semibold [&_strong]:text-ink",
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full bg-fill px-2.5 text-control text-secondary [&_strong]:font-semibold [&_strong]:text-ink",
         className,
       )}
     >

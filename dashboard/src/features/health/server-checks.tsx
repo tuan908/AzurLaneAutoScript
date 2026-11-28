@@ -19,7 +19,7 @@ export function ServerChecks() {
           return (
             <>
               {checks.length ? (
-                <ul className="flex flex-col [&_li]:grid [&_li]:grid-cols-[auto_max-content_minmax(0,1fr)] [&_li]:items-center [&_li]:gap-2.5 [&_li]:border-b [&_li]:border-edge [&_li]:py-[9px] [&_li]:text-[13px] [&_li:last-child]:border-b-0">
+                <ul className="flex flex-col [&_li]:grid [&_li]:grid-cols-[auto_max-content_minmax(0,1fr)] [&_li]:items-center [&_li]:gap-2.5 [&_li]:border-b [&_li]:border-edge [&_li]:py-[9px] [&_li]:text-body [&_li:last-child]:border-b-0">
                   {checks.map((c) => (
                     <li key={c.name}>
                       <span
@@ -34,7 +34,7 @@ export function ServerChecks() {
                 <p className="text-sm text-subtle">No server checks were reported.</p>
               )}
               {metrics && (
-                <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4.5 gap-y-2 text-[13px] [&_dt]:text-subtle [&_dd]:wrap-anywhere">
+                <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4.5 gap-y-2 text-body [&_dt]:text-subtle [&_dd]:wrap-anywhere">
                   <dt>Automatic restarts</dt>
                   <dd>{metrics.workerRestarts}</dd>
                   <dt>Tasks succeeded</dt>

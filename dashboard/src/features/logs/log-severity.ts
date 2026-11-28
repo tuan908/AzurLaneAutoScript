@@ -4,9 +4,9 @@ export type Severity = "error" | "warn" | "";
 
 export function logTone(level: Severity) {
   if (level === "error")
-    return "bg-[#ff453a]/16 text-[#ffb4ab] shadow-[inset_3px_0_0_#ff453a] hover:bg-[#ff453a]/24!";
+    return "bg-[#ff453a]/16 text-[#ffb4ab] shadow-[inset_3px_0_0_#ff453a] hover:bg-[#ff453a]/24";
   if (level === "warn")
-    return "bg-[#ffd60a]/7 text-[#ffe680] shadow-[inset_3px_0_0_#ffd60a99] hover:bg-[#ffd60a]/12!";
+    return "bg-[#ffd60a]/7 text-[#ffe680] shadow-[inset_3px_0_0_#ffd60a99] hover:bg-[#ffd60a]/12";
   return "";
 }
 

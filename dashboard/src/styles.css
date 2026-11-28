@@ -191,6 +191,11 @@
   --color-log-number: var(--log-number);
   /* Layout widths: phones (max-phone:), the side rail of instances (rail:), and the
      settings sidebar (split:) */
+  /* Font sizes of the dashboard, between Tailwind's xs (12px) and sm (14px) */
+  --text-micro: 11px; /* badges, small labels */
+  --text-control: 12.5px; /* compact controls, code */
+  --text-body: 13px; /* the main UI text */
+  --text-log: 13.5px; /* log lines */
   --breakpoint-phone: 600px;
   --breakpoint-rail: 861px;
   --breakpoint-split: 981px;
@@ -250,23 +255,27 @@
   --ui-font-mono: var(--mono);
 }
 
-/* Native and SDK text controls share sizing; exclude hidden form controls. */
-:where(
-  input:not([type="checkbox"], [type="radio"], [type="hidden"]),
-  textarea:not([aria-hidden="true"]),
-  select
-) {
-  @apply w-full min-h-8 rounded-alas-sm border border-edge-strong bg-panel px-2.5 py-1.5 text-ink shadow-[inset_0_0.5px_1px_rgb(0_0_0/4%)];
-}
-:where(
-  input:not([type="checkbox"], [type="radio"], [type="hidden"]),
-  textarea:not([aria-hidden="true"]),
-  select
-):focus {
-  @apply border-accent-fill outline-none ring-[3.5px] ring-accent-fill/35;
-}
-textarea {
-  @apply resize-y font-code text-[12.5px];
+/* Native and SDK text controls share sizing; exclude hidden form controls. In the components
+   layer: above ui-sdk's own styles (a nested layer of it), below utilities, so a class on a
+   control still wins. Outside any layer these rules beat every class. */
+@layer components {
+  :where(
+    input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    textarea:not([aria-hidden="true"]),
+    select
+  ) {
+    @apply w-full min-h-8 rounded-alas-sm border border-edge-strong bg-panel px-2.5 py-1.5 text-ink shadow-[inset_0_0.5px_1px_rgb(0_0_0/4%)];
+  }
+  :where(
+    input:not([type="checkbox"], [type="radio"], [type="hidden"]),
+    textarea:not([aria-hidden="true"]),
+    select
+  ):focus {
+    @apply border-accent-fill outline-none ring-[3.5px] ring-accent-fill/35;
+  }
+  textarea {
+    @apply resize-y font-code text-[12.5px];
+  }
 }
 
 /* Apple-style controls: iOS switch, raised segmented thumb, soft focus halo. */

@@ -62,7 +62,7 @@ export function TaskHeader({
       </label>
       <StatusBadge tone={state.tone}>{state.label}</StatusBadge>
       {nextRun && enabled && (
-        <span className="text-[13px] text-subtle">
+        <span className="text-body text-subtle">
           {next === null ? (
             "Next run not set"
           ) : (

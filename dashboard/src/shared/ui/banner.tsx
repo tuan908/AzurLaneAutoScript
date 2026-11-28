@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { twMerge } from "tailwind-merge";
+
+import { cn } from "./cn";
 
 export function Banner({
   tone,
@@ -16,8 +17,8 @@ export function Banner({
 }) {
   return (
     <div
-      className={twMerge(
-        "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-alas border px-3.5 py-3 text-[13px] text-ink",
+      className={cn(
+        "flex flex-wrap items-center gap-x-4 gap-y-2 rounded-alas border px-3.5 py-3 text-body text-ink",
         tone === "bad" ? "border-bad/30 bg-bad-soft" : "border-warn/30 bg-warn-soft",
       )}
       role={announce ? (tone === "bad" ? "alert" : "status") : undefined}

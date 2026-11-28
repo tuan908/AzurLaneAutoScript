@@ -19,7 +19,7 @@ export function ApiMetrics() {
     <Card heading="Dashboard API">
       {routes.length ? (
         <div className="overflow-x-auto">
-          <table className="w-full text-[13px] [&_td]:border-b [&_td]:border-edge [&_td]:py-[7px] [&_td]:pr-3 [&_th]:pb-1.5 [&_th]:pr-3 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:text-subtle [&_tr:last-child_td]:border-b-0 [&_.num]:text-right [&_.num]:tabular-nums">
+          <table className="w-full text-body [&_td]:border-b [&_td]:border-edge [&_td]:py-1.75 [&_td]:pr-3 [&_th]:pb-1.5 [&_th]:pr-3 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th]:text-subtle [&_tr:last-child_td]:border-b-0 [&_.num]:text-right [&_.num]:whitespace-nowrap [&_.num]:tabular-nums">
             <thead>
               <tr>
                 <th scope="col">Request</th>

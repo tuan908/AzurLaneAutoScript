@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { twMerge } from "tailwind-merge";
+
+import { cn } from "./cn";
 
 export function Card({
   heading,
@@ -16,10 +17,7 @@ export function Card({
 }) {
   return (
     <section
-      className={twMerge(
-        "rounded-alas border border-edge bg-panel px-4.5 py-4 shadow-alas",
-        className,
-      )}
+      className={cn("rounded-alas border border-edge bg-panel px-4.5 py-4 shadow-alas", className)}
     >
       {heading != null && (
         <div className="mb-3 flex flex-wrap items-center gap-2.5">

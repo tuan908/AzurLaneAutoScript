@@ -54,7 +54,7 @@ export default function ProfileDialog({
       }}
     >
       <DialogBackdrop />
-      <DialogContent className="max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] overflow-auto p-6!">
+      <DialogContent className="max-h-[calc(100dvh-32px)] w-[min(440px,calc(100vw-32px))] overflow-auto p-6">
         <DialogTitle>New automation profile</DialogTitle>
         <DialogDescription>
           Create a worker profile with default or copied settings.

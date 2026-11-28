@@ -220,15 +220,12 @@ export function Settings() {
                 {bodyGroups.length === 1 ? "" : "s"}
               </span>
             )}
-            <span
-              className="ml-auto font-code text-[11px] text-subtle"
-              title="Config file revision"
-            >
+            <span className="ml-auto font-code text-micro text-subtle" title="Config file revision">
               rev {doc.data.revision}
             </span>
           </div>
           {!hits && !current && currentMenu && (
-            <p className="text-[13px] text-secondary">
+            <p className="text-body text-secondary">
               {menuAbout(currentMenu)} Turn tasks on or off here, or open one to change how it runs.
             </p>
           )}
@@ -266,7 +263,7 @@ export function Settings() {
               onChange={editor.change}
             />
           )}
-          <p className={editor.notice ? "text-[13px] text-ok" : "sr-only"} role="status">
+          <p className={editor.notice ? "text-body text-ok" : "sr-only"} role="status">
             {editor.notice}
           </p>
 
@@ -275,7 +272,7 @@ export function Settings() {
               {(hits.strong.length > 0 || hitCount === 0) && (
                 <Card className="[&_h3]:mb-0.5">
                   {hitCount === 0 && (
-                    <div className="py-4.5 text-center text-[13px] text-subtle">
+                    <div className="py-4.5 text-center text-body text-subtle">
                       {changedOnly ? "No setting differs from its default." : "No setting matches."}
                     </div>
                   )}
@@ -309,13 +306,13 @@ export function Settings() {
                   defaultOpen={advancedAttention}
                   className="flex flex-col gap-4"
                 >
-                  <CollapsibleTrigger className="flex! h-auto! w-full items-center gap-2 rounded-alas! border! border-dashed! border-edge-strong! bg-transparent! px-4.5 py-3 text-left text-[13px] font-semibold text-secondary hover:bg-panel-2! hover:text-ink">
+                  <CollapsibleTrigger className="flex h-auto w-full items-center gap-2 rounded-alas border border-dashed border-edge-strong bg-transparent px-4.5 py-3 text-left text-body font-semibold text-secondary hover:bg-panel-2 hover:text-ink">
                     Advanced
                     <span className="font-normal text-subtle">
                       {advancedGroups.map((g) => g.name).join(" · ")}
                     </span>
                     {advancedChanged > 0 && (
-                      <span className="ml-auto text-[11px] font-medium text-accent">
+                      <span className="ml-auto text-micro font-medium text-accent">
                         {advancedChanged} changed
                       </span>
                     )}
@@ -342,7 +339,7 @@ function SlotLink({ name, onClick }: { name: string; onClick: () => void }) {
     <Button
       variant="ghost"
       size="small"
-      className="inline! h-auto! min-h-0! p-0! align-baseline text-xs! font-semibold text-accent! hover:bg-transparent! hover:underline"
+      className="inline h-auto min-h-0 p-0 align-baseline text-xs font-semibold text-accent hover:bg-transparent hover:underline"
       onClick={onClick}
     >
       {name}

@@ -12,7 +12,7 @@ export function QueueList({
 }) {
   const now = useNow(items.some((task) => task.nextRun) ? 1000 : null);
   if (!items.length && !runningNow?.length)
-    return <div className="py-4.5 text-center text-[13px] text-subtle">{empty}</div>;
+    return <div className="py-4.5 text-center text-body text-subtle">{empty}</div>;
   return (
     <div className="flex flex-col">
       {runningNow?.map((t) => (

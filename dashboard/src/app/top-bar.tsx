@@ -68,7 +68,7 @@ export function TopBar({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) =
           </>
         )}
         <Select
-          className="min-h-7! w-24! min-w-0! rounded-full! border-transparent! bg-fill! text-xs!"
+          className="min-h-7 w-24 min-w-0 rounded-full border-transparent bg-fill text-xs"
           label="Settings language"
           items={LANGS}
           value={lang}

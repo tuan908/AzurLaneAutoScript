@@ -49,7 +49,7 @@ export function Scheduler() {
             ))}
           </ol>
         ) : (
-          <div className="py-4.5 text-center text-[13px] text-subtle">
+          <div className="py-4.5 text-center text-body text-subtle">
             No completed tasks in the live log.
           </div>
         )}

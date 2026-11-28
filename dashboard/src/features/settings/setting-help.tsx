@@ -19,7 +19,7 @@ export function SettingHelp({
     <Collapsible className={`text-xs text-subtle ${className}`}>
       <p className="whitespace-pre-line">
         {summary}{" "}
-        <CollapsibleTrigger className="inline! h-auto! min-h-0! rounded-sm! border-0! bg-transparent! p-0! align-baseline text-xs! font-semibold text-accent! hover:underline [&[data-open]_.more]:hidden [&:not([data-open])_.less]:hidden">
+        <CollapsibleTrigger className="inline h-auto min-h-0 rounded-sm border-0 bg-transparent p-0 align-baseline text-xs font-semibold text-accent hover:underline [&[data-open]_.more]:hidden [&:not([data-open])_.less]:hidden">
           <span className="more">More</span>
           <span className="less">Less</span>
           <span className="sr-only"> about {about}</span>

@@ -30,7 +30,7 @@ export function RecoveryHistory({ instanceId }: { instanceId: string }) {
         {(data) => {
           const history = data.history.filter((entry) => entry.instanceId === instanceId);
           return history.length === 0 ? (
-            <div className="py-4.5 text-center text-[13px] text-subtle">
+            <div className="py-4.5 text-center text-body text-subtle">
               No recovery actions for this instance.
             </div>
           ) : (
@@ -41,7 +41,7 @@ export function RecoveryHistory({ instanceId }: { instanceId: string }) {
                     className={`inline-block size-2 shrink-0 rounded-full ${toneDot(actionTone(e.action))}`}
                   />
                   <div>
-                    <div className="text-[13px] font-semibold">
+                    <div className="text-body font-semibold">
                       {e.action.replace("_", " ")} <span className="text-subtle">· {e.reason}</span>
                     </div>
                     <div className="text-right text-xs tabular-nums text-subtle">

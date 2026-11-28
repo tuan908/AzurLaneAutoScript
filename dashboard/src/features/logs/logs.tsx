@@ -105,9 +105,9 @@ export function Logs() {
       data-fill-height
       className="flex min-h-0 flex-col overflow-hidden rail:flex-1 rounded-alas border border-edge bg-terminal shadow-alas"
     >
-      <div className="flex flex-wrap items-center gap-2 border-b border-terminal-bar-edge bg-terminal-bar px-2.5 py-2 text-terminal-dim [&_input:not([type=checkbox])]:min-h-7 [&_input:not([type=checkbox])]:border-terminal-field-edge [&_input:not([type=checkbox])]:bg-terminal-field [&_input:not([type=checkbox])]:text-[12.5px] [&_input:not([type=checkbox])]:text-terminal-text [&_label]:inline-flex [&_label]:items-center [&_label]:gap-1.5 [&_label]:text-xs">
+      <div className="flex flex-wrap items-center gap-2 border-b border-terminal-bar-edge bg-terminal-bar px-2.5 py-2 text-terminal-dim [&_input:not([type=checkbox])]:min-h-7 [&_input:not([type=checkbox])]:border-terminal-field-edge [&_input:not([type=checkbox])]:bg-terminal-field [&_input:not([type=checkbox])]:text-control [&_input:not([type=checkbox])]:text-terminal-text [&_label]:inline-flex [&_label]:items-center [&_label]:gap-1.5 [&_label]:text-xs">
         <Input
-          className="min-h-7! min-w-40 flex-1 border-terminal-field-edge! bg-terminal-field! text-[12.5px]! text-terminal-text! max-phone:basis-full"
+          className="min-h-7 min-w-40 flex-1 border-terminal-field-edge bg-terminal-field text-control text-terminal-text max-phone:basis-full"
           type="search"
           aria-label="Filter logs"
           placeholder="Filter…"
@@ -115,7 +115,7 @@ export function Logs() {
           onValueChange={updateFilter}
         />
         <SegmentedControl
-          className="inline-flex rounded-full border-0 bg-white/10 p-0.5 [&_button]:h-5.5 [&_button]:rounded-full [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-2.5 [&_button]:text-xs [&_button]:text-terminal-dim [&_button[data-checked]]:text-terminal-text **:data-[slot=segmented-control-indicator]:rounded-full **:data-[slot=segmented-control-indicator]:bg-terminal-knob! **:data-[slot=segmented-control-indicator]:shadow-none"
+          className="inline-flex rounded-full border-0 bg-white/10 p-0.5 [&_button]:h-5.5 [&_button]:rounded-full [&_button]:border-0 [&_button]:bg-transparent [&_button]:px-2.5 [&_button]:text-xs [&_button]:text-terminal-dim [&_button[data-checked]]:text-terminal-text **:data-[slot=segmented-control-indicator]:rounded-full **:data-[slot=segmented-control-indicator]:bg-terminal-knob **:data-[slot=segmented-control-indicator]:shadow-none"
           aria-label="Log level"
           value={level}
           onValueChange={updateLevel}
@@ -140,7 +140,7 @@ export function Logs() {
         </label>
         <Button
           size="small"
-          className="border-transparent! bg-white/12! text-terminal-text! hover:bg-white/18!"
+          className="border-transparent bg-white/12 text-terminal-text hover:bg-white/18"
           onClick={download}
         >
           <Icon name="download" />
@@ -153,7 +153,7 @@ export function Logs() {
       <div className="relative flex min-h-0 flex-col rail:flex-1">
         <div
           onScroll={onScroll}
-          className="relative overflow-auto py-2 font-code text-[13.5px] leading-[1.6] text-terminal-text focus-visible:-outline-offset-2 h-[70vh] min-h-90 rail:h-auto rail:flex-1"
+          className="relative overflow-auto py-2 font-code text-log leading-[1.6] text-terminal-text focus-visible:-outline-offset-2 h-[70vh] min-h-90 rail:h-auto rail:flex-1"
           ref={scrollRegion}
           role="region"
           aria-label="Recent log lines"

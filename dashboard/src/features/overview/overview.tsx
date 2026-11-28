@@ -55,7 +55,7 @@ export function Overview() {
           </Button>
         }
       >
-        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4.5 gap-y-2 text-[13px] [&_dt]:text-subtle [&_dd]:wrap-anywhere">
+        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4.5 gap-y-2 text-body [&_dt]:text-subtle [&_dd]:wrap-anywhere">
           <dt>Health</dt>
           <dd>
             {health

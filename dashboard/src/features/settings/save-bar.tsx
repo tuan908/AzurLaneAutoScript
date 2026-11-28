@@ -32,7 +32,7 @@ export function SaveBar({
       <div
         ref={errorSummary}
         tabIndex={editor.error ? -1 : undefined}
-        className="min-w-0 wrap-break-word text-[13px]"
+        className="min-w-0 wrap-break-word text-body"
       >
         {conflict ? (
           <span className="text-bad">The config changed elsewhere (GUI or a running task).</span>

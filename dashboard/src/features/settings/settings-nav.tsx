@@ -7,7 +7,7 @@ import type { ConfigSchema, ConfigTask } from "@/api/client";
 type Menu = ConfigSchema["menus"][number];
 
 const rowClass =
-  "flex! h-auto! w-full items-center gap-2 rounded-alas-sm! border-0! bg-transparent! px-2.5 py-1.5 text-left leading-snug whitespace-normal! hover:bg-fill! aria-[current=page]:bg-accent-fill! aria-[current=page]:text-white!";
+  "flex h-auto w-full items-center gap-2 rounded-alas-sm border-0 bg-transparent px-2.5 py-1.5 text-left leading-snug whitespace-normal hover:bg-fill aria-[current=page]:bg-accent-fill aria-[current=page]:text-white";
 
 export function SettingsNav({
   menus,
@@ -63,7 +63,7 @@ export function SettingsNav({
             return (
               <li key={menu.id}>
                 <SdkButton
-                  className={`${rowClass} text-[13.5px] font-semibold text-ink`}
+                  className={`${rowClass} text-log font-semibold text-ink`}
                   aria-current={open && !currentTaskId ? "page" : undefined}
                   aria-expanded={open}
                   onClick={() => onMenu(menu.id)}
@@ -71,7 +71,7 @@ export function SettingsNav({
                   <span className="min-w-0 flex-1">{menu.name}</span>
                   {states.length > 0 && (
                     <span
-                      className="text-[11px] font-normal whitespace-nowrap tabular-nums opacity-70"
+                      className="text-micro font-normal whitespace-nowrap tabular-nums opacity-70"
                       title={`${on} of ${states.length} tasks turned on`}
                     >
                       {on} of {states.length} on
@@ -83,7 +83,7 @@ export function SettingsNav({
                     {menu.tasks.map((task) => (
                       <li key={task.id}>
                         <SdkButton
-                          className={`${rowClass} text-[13px] text-secondary hover:text-ink aria-[current=page]:font-semibold`}
+                          className={`${rowClass} text-body text-secondary hover:text-ink aria-[current=page]:font-semibold`}
                           aria-current={currentTaskId === task.id ? "page" : undefined}
                           onClick={() => onTask(task.id)}
                         >
@@ -122,7 +122,7 @@ export function SettingsNav({
           })}
         </ul>
       </nav>
-      <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-edge pt-2.5 text-[12.5px] text-secondary [&_label]:inline-flex [&_label]:items-center [&_label]:gap-1.5">
+      <div className="flex flex-wrap gap-x-4 gap-y-1.5 border-t border-edge pt-2.5 text-control text-secondary [&_label]:inline-flex [&_label]:items-center [&_label]:gap-1.5">
         <label htmlFor="settings-changed-only">
           <Switch id="settings-changed-only" checked={changedOnly} onCheckedChange={onChangedOnly}>
             <SwitchThumb />

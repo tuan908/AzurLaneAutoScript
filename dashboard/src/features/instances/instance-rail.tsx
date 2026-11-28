@@ -57,7 +57,7 @@ export function InstanceRail({
         return (
           <SdkButton
             key={s.id}
-            className="grid! h-auto! min-h-16 w-full min-w-50 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 rounded-alas! border border-transparent! bg-transparent! px-3 py-2.5 text-left transition-colors hover:bg-fill! aria-[current=true]:bg-panel! aria-[current=true]:shadow-raised rail:min-w-0"
+            className="grid h-auto min-h-16 w-full min-w-50 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 rounded-alas border border-transparent bg-transparent px-3 py-2.5 text-left transition-colors hover:bg-fill aria-[current=true]:bg-panel aria-[current=true]:shadow-raised rail:min-w-0"
             onClick={() => onSelect(s.id)}
             aria-current={s.id === selected ? "true" : undefined}
           >
@@ -65,7 +65,7 @@ export function InstanceRail({
             <span className="min-w-0 truncate font-semibold">{s.id}</span>
             {flag ? (
               <span
-                className={`text-[11px] font-semibold ${tone.tone === "bad" ? "text-bad" : "text-warn"}`}
+                className={`text-micro font-semibold ${tone.tone === "bad" ? "text-bad" : "text-warn"}`}
               >
                 {flag}
               </span>
@@ -80,7 +80,7 @@ export function InstanceRail({
       })}
       <Button
         ref={trigger}
-        className="min-w-32.5 text-secondary! rail:mt-1.5"
+        className="min-w-32.5 text-secondary rail:mt-1.5"
         onClick={() => setCreating(true)}
       >
         <Icon name="plus" />

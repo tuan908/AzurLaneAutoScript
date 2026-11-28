@@ -13,7 +13,7 @@ export function StatusBadge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap before:size-1.75 before:rounded-full before:bg-current ${tonePill(tone)} ${pulse ? "motion-safe:before:animate-pulse" : ""} ${large ? "h-7 px-3 text-[13px]" : "h-5.5 px-2.25 text-xs"}`}
+      className={`inline-flex items-center gap-1.5 rounded-full font-semibold whitespace-nowrap before:size-1.75 before:rounded-full before:bg-current ${tonePill(tone)} ${pulse ? "motion-safe:before:animate-pulse" : ""} ${large ? "h-7 px-3 text-body" : "h-5.5 px-2.25 text-xs"}`}
     >
       {children}
     </span>

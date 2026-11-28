@@ -45,7 +45,7 @@ export function SettingField({
   let control;
   if (field.readOnly) {
     control = (
-      <span className="font-code text-[12.5px] text-subtle">
+      <span className="font-code text-control text-subtle">
         {value === null ? "—" : String(value)}
       </span>
     );
@@ -125,14 +125,14 @@ export function SettingField({
       className={`-mx-2 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-alas-sm border-t border-edge px-2 py-3 split:grid-cols-[minmax(0,1fr)_minmax(16rem,40%)] ${error ? "bg-bad-soft/70 shadow-[inset_3px_0_0_var(--bad)]" : edited ? "bg-warn-soft/70 shadow-[inset_3px_0_0_var(--warn)]" : ""}`}
     >
       {/* Only the label text is in <label>: the badge and Reset button would join the name */}
-      <div className="flex flex-col gap-0.5 text-[13px] font-semibold">
+      <div className="flex flex-col gap-0.5 text-body font-semibold">
         <span className="inline-flex flex-wrap items-center gap-x-2">
           <label htmlFor={id} title={showKey ? undefined : field.path}>
             <Highlight text={field.label} query={highlight} />
           </label>
           {changed && (
             <span
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-accent before:size-1.5 before:rounded-full before:bg-accent"
+              className="inline-flex items-center gap-1 text-micro font-medium text-accent before:size-1.5 before:rounded-full before:bg-accent"
               title={`Default: ${defaultLabel}`}
             >
               Changed
@@ -142,7 +142,7 @@ export function SettingField({
             <Button
               variant="ghost"
               size="small"
-              className="-my-1 min-h-6! px-1.5! text-[11px]! text-accent!"
+              className="-my-1 min-h-6 px-1.5 text-micro text-accent"
               aria-label={`Reset ${field.label} to default (${defaultLabel})`}
               title={`Reset to default: ${defaultLabel}`}
               onClick={() => onChange(field.default)}
@@ -155,7 +155,7 @@ export function SettingField({
           id={pathId}
           className={
             showKey
-              ? "wrap-anywhere font-code text-[11px] leading-[1.4] font-normal text-subtle"
+              ? "wrap-anywhere font-code text-micro leading-[1.4] font-normal text-subtle"
               : "sr-only"
           }
         >
