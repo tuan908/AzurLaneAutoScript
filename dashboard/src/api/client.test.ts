@@ -16,11 +16,21 @@ afterEach(() => {
   httpMetrics.reset();
 });
 
-/** The fetch calls without their signals: every call gets a timeout signal of its own. */
+const requestIds = (send: ReturnType<typeof vi.fn<typeof fetch>>) =>
+  send.mock.calls.map(
+    ([, init]) => (init?.headers as Record<string, string> | undefined)?.["X-Request-Id"],
+  );
+
+/**
+ * The fetch calls without their signal and request ID, which differ every time: each call
+ * gets a timeout signal of its own and a fresh ID, checked here for its shape.
+ */
 function sent(send: ReturnType<typeof vi.fn<typeof fetch>>) {
+  for (const id of requestIds(send)) expect(id).toMatch(/^[0-9a-f]{16}$/);
   return send.mock.calls.map(([url, init]) => {
-    const { signal: _signal, ...rest } = init ?? {};
-    return [url, rest];
+    const { signal: _signal, headers, ...rest } = init ?? {};
+    const { "X-Request-Id": _id, ...others } = headers as Record<string, string>;
+    return [url, { ...rest, headers: others }];
   });
 }
 
@@ -115,6 +125,9 @@ describe("dashboard HTTP services", () => {
     await expect(list).resolves.toEqual([]);
     await expect(instanceService.command("alas", "stop")).rejects.toMatchObject({ status: 503 });
     expect(send).toHaveBeenCalledTimes(4);
+    const [first, second, third, command] = requestIds(send);
+    expect([second, third]).toEqual([first, first]);
+    expect(command).not.toBe(first);
     expect(httpMetrics.getSnapshot()).toMatchObject([
       { name: "GET /instances", calls: 1, failures: 0, retries: 2, lastStatus: 200 },
       { name: "POST /instances/{id}/{action}", calls: 1, failures: 1, retries: 0, lastStatus: 503 },

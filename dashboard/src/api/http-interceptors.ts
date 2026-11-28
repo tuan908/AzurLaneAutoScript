@@ -1,6 +1,8 @@
-// Resilience interceptors for HttpClient: per-attempt timeouts and retries with backoff.
-// Order matters. Register retry before timeout so each attempt gets its own deadline:
+// Interceptors for HttpClient: request IDs, retries with backoff, per-attempt timeouts.
+// Order matters. Register the ID first so retries share it, and retry before timeout so
+// each attempt gets its own deadline:
 //
+//   .requestInterceptor(new RequestIdInterceptor())
 //   .requestInterceptor(new RetryInterceptor())
 //   .requestInterceptor(new TimeoutInterceptor(15_000))
 import type {
@@ -11,10 +13,44 @@ import type {
 } from "./http-client";
 import { observationOf } from "./http-observation";
 
+export const REQUEST_ID_HEADER = "X-Request-Id";
+
 /** Request attribute: `true` sends the request once, whatever the method. */
 export const RETRY_DISABLED = "http.retry.disabled";
 /** Request attribute: a timeout in ms for this request; 0 disables it. */
 export const TIMEOUT_MS = "http.timeout.ms";
+
+/** 16 hex digits. getRandomValues, unlike randomUUID, also works on plain-http LAN pages. */
+export function newRequestId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Sends an `X-Request-Id` per call, the same on every retry, so a failure in the browser
+ * console and the server log line for it can be matched. A caller's own header is kept.
+ */
+export class RequestIdInterceptor implements ClientHttpRequestInterceptor {
+  constructor(private readonly generate: () => string = newRequestId) {}
+
+  intercept(
+    request: HttpRequest,
+    body: BodyInit | undefined,
+    execution: ClientHttpRequestExecution,
+  ): Promise<Response> {
+    const existing = Object.entries(request.headers).find(
+      ([name]) => name.toLowerCase() === REQUEST_ID_HEADER.toLowerCase(),
+    )?.[1];
+    const id = existing ?? this.generate();
+    const observation = observationOf(request);
+    if (observation) observation.requestId = id;
+    if (existing) return execution(request, body);
+    return execution(
+      { ...request, headers: { ...request.headers, [REQUEST_ID_HEADER]: id } },
+      body,
+    );
+  }
+}
 
 export function isTimeout(error: unknown): boolean {
   return error instanceof DOMException && error.name === "TimeoutError";

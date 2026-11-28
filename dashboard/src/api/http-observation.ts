@@ -30,6 +30,8 @@ export interface HttpObservation {
   readonly startTime: number;
   /** Extra attempts made by RetryInterceptor. */
   retries: number;
+  /** The X-Request-Id sent (RequestIdInterceptor), as alasd logs it. */
+  requestId?: string;
   status?: number;
   outcome?: HttpOutcome;
   /** ApiError code (`conflict`, `invalid_response`, …) or the error's name. */
@@ -137,6 +139,8 @@ export interface RouteMetrics {
   readonly maxMs: number;
   readonly lastStatus?: number;
   readonly lastError?: string;
+  /** Request ID of the last failure: search the alasd log for it. */
+  readonly lastErrorRequestId?: string;
   readonly lastAt: number;
 }
 
@@ -148,6 +152,7 @@ interface RouteState {
   durations: number[];
   lastStatus?: number;
   lastError?: string;
+  lastErrorRequestId?: string;
   lastAt: number;
 }
 
@@ -185,6 +190,8 @@ export class HttpMetrics implements ObservationHandler {
       if (failed) {
         route.failures++;
         route.lastError = o.error ?? o.outcome ?? "unknown";
+        if (o.requestId === undefined) delete route.lastErrorRequestId;
+        else route.lastErrorRequestId = o.requestId;
       }
       route.durations.push(o.durationMs ?? 0);
       if (route.durations.length > this.window) route.durations.shift();
@@ -219,6 +226,9 @@ export class HttpMetrics implements ObservationHandler {
             maxMs: sorted.at(-1) ?? 0,
             ...(r.lastStatus === undefined ? {} : { lastStatus: r.lastStatus }),
             ...(r.lastError === undefined ? {} : { lastError: r.lastError }),
+            ...(r.lastErrorRequestId === undefined
+              ? {}
+              : { lastErrorRequestId: r.lastErrorRequestId }),
             lastAt: r.lastAt,
           };
         });
@@ -251,6 +261,7 @@ export class PerformanceObservationHandler implements ObservationHandler {
             ["status", String(o.status ?? "—")],
             ["outcome", o.outcome ?? "unknown"],
             ["retries", String(o.retries)],
+            ["request id", o.requestId ?? "—"],
             ...(o.error ? [["error", o.error] as [string, string]] : []),
           ],
         },
@@ -275,7 +286,9 @@ export class ConsoleObservationHandler implements ObservationHandler {
   onStop(o: Readonly<HttpObservation>) {
     const ms = Math.round(o.durationMs ?? 0);
     const retried = o.retries ? `, ${o.retries} retr${o.retries === 1 ? "y" : "ies"}` : "";
-    const line = `[http] ${o.method} ${o.uri} → ${o.status ?? o.outcome} in ${ms} ms${retried}`;
+    // Same shape as alasd's access log line, so the two are easy to match by request ID.
+    const id = o.requestId ? `${o.requestId} ` : "";
+    const line = `[http] ${id}${o.method} ${o.uri} → ${o.status ?? o.outcome} in ${ms} ms${retried}`;
     const failed = o.outcome !== "cancelled" && (o.error !== undefined || o.outcome !== "success");
     if (failed) this.sink.warn(`${line}${o.error ? ` (${o.error})` : ""}`);
     else if (this.verbose) this.sink.debug(line);

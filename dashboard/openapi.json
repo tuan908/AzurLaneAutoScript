@@ -969,6 +969,7 @@
   },
   "info": {
     "title": "ALAS Control API",
+    "description": "Every response carries an X-Request-Id header: the one the request sent when it is 1 to 64 of A-Z a-z 0-9 . _ : -, otherwise a new one. alasd logs failed, writing and slow API calls with it, so a call seen in the dashboard can be found in the server log.",
     "version": "1"
   },
   "openapi": "3.0.3",

@@ -68,7 +68,13 @@ type apiError struct {
 	body   map[string]any
 }
 
-func (e *apiError) Error() string { return fmt.Sprint(e.body) }
+// Error is "code: message", as the access log shows it.
+func (e *apiError) Error() string {
+	if inner, ok := e.body["error"].(map[string]any); ok {
+		return fmt.Sprintf("%v: %v", inner["code"], inner["message"])
+	}
+	return fmt.Sprint(e.body)
+}
 
 func errBody(status int, code, message string) *apiError {
 	return &apiError{status, map[string]any{"error": map[string]any{"code": code, "message": message}}}
@@ -197,11 +203,13 @@ type handler func(w http.ResponseWriter, r *http.Request) (status int, body any,
 func (a *API) guard(h handler) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if e := a.refuse(r); e != nil {
+			noteError(r.Context(), e)
 			writeJSON(w, e.status, e.body)
 			return
 		}
 		status, body, err := h(w, r)
 		if err != nil {
+			noteError(r.Context(), err)
 			e := mapError(err)
 			writeJSON(w, e.status, e.body)
 			return
@@ -230,7 +238,8 @@ func readJSON(r *http.Request) (any, error) {
 
 // ------------------------------------------------------------ routes
 
-// Handler with the API, the dashboard, and a redirect from / to the dashboard.
+// Handler with the API, the dashboard, and a redirect from / to the dashboard. Every
+// response carries an X-Request-Id; failed, writing and slow API calls are logged with it.
 func (a *API) Handler() http.Handler {
 	mux := http.NewServeMux()
 	g := a.guard
@@ -266,7 +275,7 @@ func (a *API) Handler() http.Handler {
 			http.Redirect(w, r, Dashboard+"/", http.StatusTemporaryRedirect)
 		})
 	}
-	return mux
+	return withRequestID(mux)
 }
 
 // ------------------------------------------------------------ endpoints

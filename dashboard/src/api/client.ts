@@ -1,7 +1,7 @@
 // The API's composition root: one configured HttpClient and the services built on it.
 // Features import the service instances from here; the HTTP machinery is api/http-client.ts.
 import { ApiError, asRecord, BearerTokenInterceptor, HttpClient, HttpStatus } from "./http-client";
-import { RetryInterceptor, TimeoutInterceptor } from "./http-interceptors";
+import { RequestIdInterceptor, RetryInterceptor, TimeoutInterceptor } from "./http-interceptors";
 import {
   ConsoleObservationHandler,
   HttpMetrics,
@@ -74,10 +74,12 @@ async function apiErrorHandler(
 /** Per-route call metrics of this dashboard session, shown on the health page. */
 export const httpMetrics = new HttpMetrics();
 
-// Interceptors run outermost first: the token is read once per call, every retry attempt gets
-// its own 15 s deadline for the response headers. Only idempotent requests are retried.
+// Interceptors run outermost first: one request ID and one token read per call, shared by
+// its retries; every attempt gets its own 15 s deadline for the response headers. Only
+// idempotent requests are retried.
 const builder = HttpClient.builder()
   .baseUrl(API)
+  .requestInterceptor(new RequestIdInterceptor())
   .requestInterceptor(new BearerTokenInterceptor(() => getToken() || memoryToken))
   .requestInterceptor(new RetryInterceptor({ maxAttempts: 3, initialDelayMs: 300 }))
   .requestInterceptor(new TimeoutInterceptor(15_000))

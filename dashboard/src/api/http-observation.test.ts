@@ -131,6 +131,7 @@ describe("observations", () => {
       outcome: "server_error",
       error: "http_error",
       retries: 2,
+      requestId: "r1",
     });
     stop({ durationMs: 9999, outcome: "cancelled", error: "AbortError" });
 
@@ -147,6 +148,7 @@ describe("observations", () => {
         p95Ms: 500,
         maxMs: 500,
         lastError: "http_error",
+        lastErrorRequestId: "r1",
       }),
     ]);
     expect(listener).toHaveBeenCalledTimes(6);
@@ -174,6 +176,16 @@ describe("observations", () => {
     quiet.onStop({ ...base, retries: 0, outcome: "cancelled", error: "AbortError", durationMs: 1 });
     expect(sink.debug).not.toHaveBeenCalled();
     expect(sink.warn.mock.calls).toEqual([["[http] GET /x → 503 in 12 ms, 1 retry (http_error)"]]);
+
+    quiet.onStop({
+      ...base,
+      retries: 0,
+      status: 500,
+      outcome: "server_error",
+      requestId: "9f3a",
+      durationMs: 7,
+    });
+    expect(sink.warn.mock.calls.at(-1)).toEqual(["[http] 9f3a GET /x → 500 in 7 ms"]);
 
     new ConsoleObservationHandler(true, sink).onStop({
       ...base,

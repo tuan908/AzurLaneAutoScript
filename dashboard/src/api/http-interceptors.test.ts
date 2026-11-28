@@ -4,6 +4,9 @@ import * as z from "zod";
 import { HttpClient } from "./http-client";
 import {
   isTimeout,
+  newRequestId,
+  REQUEST_ID_HEADER,
+  RequestIdInterceptor,
   RETRY_DISABLED,
   RetryInterceptor,
   TIMEOUT_MS,
@@ -156,5 +159,34 @@ describe("TimeoutInterceptor", () => {
     void call.finally(() => (settled = true)).catch(() => undefined);
     await vi.advanceTimersByTimeAsync(60_000);
     expect(settled).toBe(false);
+  });
+});
+
+describe("RequestIdInterceptor", () => {
+  it("sends one ID per call, keeps a caller's own, and puts it on the observation", async () => {
+    const ids: string[] = [];
+    let next = 0;
+    const http = HttpClient.builder()
+      .fetch(async (_url, init) => {
+        ids.push(
+          Object.entries(init?.headers ?? {}).find(
+            ([name]) => name.toLowerCase() === REQUEST_ID_HEADER.toLowerCase(),
+          )?.[1] ?? "",
+        );
+        return ok();
+      })
+      .requestInterceptor(new RequestIdInterceptor(() => `id-${++next}`))
+      .observationHandler({ onStop: (o) => void ids.push(`observed ${o.requestId}`) })
+      .build();
+
+    await http.get().uri("/a").retrieve().body(Ok);
+    await http.get().uri("/b").header("x-request-id", "mine").retrieve().body(Ok);
+    expect(ids).toEqual(["id-1", "observed id-1", "mine", "observed mine"]);
+  });
+
+  it("makes IDs alasd accepts", () => {
+    const made = new Set(Array.from({ length: 50 }, newRequestId));
+    expect(made.size).toBe(50);
+    for (const id of made) expect(id).toMatch(/^[A-Za-z0-9._:-]{1,64}$/);
   });
 });

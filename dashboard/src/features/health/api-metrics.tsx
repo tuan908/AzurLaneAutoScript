@@ -50,6 +50,12 @@ export function ApiMetrics() {
                     {route.lastError && (
                       <small className="block truncate pl-4 text-xs text-subtle">
                         last error: {route.lastError}
+                        {route.lastErrorRequestId && (
+                          <>
+                            {" "}
+                            · request <code>{route.lastErrorRequestId}</code>
+                          </>
+                        )}
                       </small>
                     )}
                   </td>
