@@ -51,7 +51,7 @@ for group in "${groups[@]}"; do
             tests/shop_event tests/equipment tests/meowfficer tests/testing tests/dev_tools
         ;;
     ui)
-        step "dashboard: types, lint, format, unit and architecture tests, end-to-end tests"
+        step "dashboard: types, lint, format, unit, architecture and component tests, end-to-end tests"
         (
             cd dashboard
             bun install --frozen-lockfile >/dev/null
@@ -63,9 +63,10 @@ for group in "${groups[@]}"; do
                 exit 1
             fi
             bun run check
+            # Chromium for the component tests (Vitest browser mode) and the end-to-end tests
+            bunx playwright install chromium >/dev/null
             bun run test
             # Against a disposable ALAS copy with fake workers (dev_tools/e2e_server.sh)
-            bunx playwright install chromium >/dev/null
             bun run test:e2e
         )
         ;;

@@ -37,7 +37,8 @@ export function SettingField({
   const id = `f-${field.path}`;
   const errorId = `${id}-error`;
   const pathId = `${id}-path`;
-  // The label names the control; its config path and any error describe it
+  // The label names the control; its config path and any error describe it. Handlers pass on
+  // the value only, not ui-sdk's change details.
   const validation = {
     "aria-invalid": error ? (true as const) : undefined,
     "aria-describedby": error ? `${pathId} ${errorId}` : pathId,
@@ -57,7 +58,7 @@ export function SettingField({
         id={id}
         aria-label={field.label}
         checked={value === true}
-        onCheckedChange={onChange}
+        onCheckedChange={(checked) => onChange(checked)}
       >
         <SwitchThumb />
       </Switch>
@@ -91,7 +92,7 @@ export function SettingField({
         type="datetime-local"
         step={1}
         value={toLocalInput(value)}
-        onValueChange={onChange}
+        onValueChange={(next) => onChange(next)}
       />
     );
   } else if (field.type === "textarea") {
@@ -102,7 +103,7 @@ export function SettingField({
         id={id}
         rows={4}
         value={value === null ? "" : String(value)}
-        onValueChange={onChange}
+        onValueChange={(next) => onChange(next)}
       />
     );
   } else {
@@ -113,7 +114,7 @@ export function SettingField({
         id={id}
         type="text"
         value={value === null ? "" : String(value)}
-        onValueChange={onChange}
+        onValueChange={(next) => onChange(next)}
       />
     );
   }

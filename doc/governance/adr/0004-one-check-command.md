@@ -13,7 +13,9 @@ Status: accepted, 2026-11-28
   protocol and the package rules (ADR 0003).
 - Python: `ruff` on the owned paths listed in `pyproject.toml` (upstream code is excluded,
   ADR 0001), and the test suites that run without the screenshot collection.
-- Dashboard: types, `oxlint`, `oxfmt`, unit tests, including the architecture test.
+- Dashboard: types, `oxlint`, `oxfmt`, unit tests in Node (including the architecture
+  test), component tests in Chromium (Vitest browser mode), and the Playwright
+  end-to-end tests against a disposable server (`dev_tools/e2e_server.sh`).
 
 Groups can run alone: `dev_tools/check.sh go`, `py`, `ui`.
 

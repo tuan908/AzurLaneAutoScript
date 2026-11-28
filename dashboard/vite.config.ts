@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import babel from "@rolldown/plugin-babel";
 import tailwindcss from "@tailwindcss/vite";
 import react, { reactCompilerPreset } from "@vitejs/plugin-react";
+import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
 // The backend (python gui.py) serves the built app at /dashboard/ and the API at /api/v1.
@@ -41,5 +42,29 @@ export default defineConfig({
       },
     },
   },
-  test: { environment: "node", include: ["src/**/*.test.ts"] },
+  test: {
+    projects: [
+      // Logic, in Node: src/**/__tests__/*.test.ts
+      { extends: true, test: { name: "unit", environment: "node", include: ["src/**/*.test.ts"] } },
+      // React components, in a real Chromium with the app's styles: *.test.tsx
+      {
+        extends: true,
+        // Scan the tests' imports at startup: a dependency found later makes Vite optimize
+        // it and reload the browser, which fails the test files being imported
+        optimizeDeps: { entries: ["src/**/*.test.tsx"] },
+        test: {
+          name: "components",
+          include: ["src/**/*.test.tsx"],
+          setupFiles: ["src/__tests__/browser-setup.ts"],
+          browser: {
+            enabled: true,
+            headless: true,
+            provider: playwright(),
+            instances: [{ browser: "chromium" }],
+            screenshotFailures: false,
+          },
+        },
+      },
+    ],
+  },
 });
