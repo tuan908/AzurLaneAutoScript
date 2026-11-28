@@ -117,7 +117,6 @@ func run() error {
 	registry := worker.NewRegistry(workerConfig)
 	service := &instances.Service{Root: absRoot, Workers: registry, Config: config}
 	monitor := health.NewMonitor(service, health.NewPolicyStore(absRoot))
-	service.Health = monitor.InstanceHealth
 
 	server := api.New(&api.API{
 		Root: absRoot, Service: service, Config: config, Monitor: monitor, Password: password,

@@ -13,8 +13,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"mime"
 	"net"
 	"net/http"
 	"net/url"
@@ -72,21 +70,18 @@ func (a *API) CloseStreams() { a.closeStreams() }
 
 // ------------------------------------------------------------ responses
 
+// apiError is an error response: its status and body.
 type apiError struct {
 	status int
-	body   map[string]any
+	body   errorBody
+	field  string // the request field it is about, when a body failed to decode
 }
 
 // Error is "code: message", as the access log shows it.
-func (e *apiError) Error() string {
-	if inner, ok := e.body["error"].(map[string]any); ok {
-		return fmt.Sprintf("%v: %v", inner["code"], inner["message"])
-	}
-	return fmt.Sprint(e.body)
-}
+func (e *apiError) Error() string { return e.body.Error.Code + ": " + e.body.Error.Message }
 
 func errBody(status int, code, message string) *apiError {
-	return &apiError{status, map[string]any{"error": map[string]any{"code": code, "message": message}}}
+	return &apiError{status: status, body: errorBody{Error: errorDetail{Code: code, Message: message}}}
 }
 
 func badRequest(message string) *apiError { return errBody(400, "bad_request", message) }
@@ -117,13 +112,13 @@ func mapError(err error) *apiError {
 	if errors.As(err, &se) {
 		switch se.Type {
 		case "ConfigConflict":
-			return &apiError{409, map[string]any{
-				"error":    map[string]any{"code": "conflict", "message": "The config changed since it was read; reload it"},
-				"revision": se.Revision}}
+			e := errBody(http.StatusConflict, "conflict", "The config changed since it was read; reload it")
+			e.body.Revision = se.Revision
+			return e
 		case "ConfigInvalid":
-			return &apiError{400, map[string]any{
-				"error":  map[string]any{"code": "invalid", "message": "Some values are invalid; nothing was saved"},
-				"fields": se.Errors}}
+			e := errBody(http.StatusBadRequest, "invalid", "Some values are invalid; nothing was saved")
+			e.body.Fields = se.Errors
+			return e
 		case "ConfigUnsupported":
 			return errBody(501, "unsupported", se.Message)
 		case "ProfileExists":
@@ -237,22 +232,6 @@ func (a *API) guard(h handler) http.HandlerFunc {
 	}
 }
 
-func readJSON(r *http.Request) (any, error) {
-	mediatype, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if mediatype != "application/json" {
-		return nil, errBody(415, "unsupported_media_type", "Send Content-Type: application/json")
-	}
-	data, err := io.ReadAll(io.LimitReader(r.Body, maxBodyLen))
-	if err != nil {
-		return nil, badRequest("Body is not valid JSON")
-	}
-	var body any
-	if err := json.Unmarshal(data, &body); err != nil {
-		return nil, badRequest("Body is not valid JSON")
-	}
-	return body, nil
-}
-
 // ------------------------------------------------------------ routes
 
 // Handler with the API, the dashboard, and a redirect from / to the dashboard. Every
@@ -308,80 +287,99 @@ func (a *API) openapi(w http.ResponseWriter, r *http.Request) (int, any, error) 
 }
 
 func (a *API) health(w http.ResponseWriter, r *http.Request) (int, any, error) {
-	return 200, a.healthBody(false), nil
+	body, _ := a.healthBody()
+	return http.StatusOK, body, nil
 }
 
 func (a *API) healthDetails(w http.ResponseWriter, r *http.Request) (int, any, error) {
-	return 200, a.healthBody(true), nil
+	body, statuses := a.healthBody()
+	restarts := 0
+	if a.Monitor != nil {
+		restarts = a.Monitor.Restarts()
+	}
+	m := metrics{WorkerRestarts: restarts, SSEConnections: a.eventConnections.Load()}
+	for _, s := range statuses {
+		m.TaskSuccesses += s.TaskSuccesses
+		m.TaskFailures += s.TaskFailures
+	}
+	return http.StatusOK, healthDetailsResponse{healthResponse: body, Metrics: m, InstanceDetails: statuses}, nil
 }
 
-func (a *API) healthBody(detailed bool) map[string]any {
+func (a *API) healthBody() (healthResponse, []instanceStatus) {
 	now := time.Now()
-	statuses := a.Service.Statuses()
-	running, failed, successes, failures := 0, 0, 0, 0
+	statuses := a.statuses()
+	counts := instanceCounts{Total: len(statuses)}
 	for _, s := range statuses {
 		switch {
 		case s.State.Active():
-			running++
+			counts.Running++
 		case s.State == worker.StateFailed:
-			failed++
+			counts.Failed++
 		}
-		successes += s.TaskSuccesses
-		failures += s.TaskFailures
 	}
-	body := map[string]any{
-		"status":        "ok",
-		"apiVersion":    Version,
-		"time":          timeutil.ISO(now),
-		"serverPid":     os.Getpid(),
-		"uptimeSeconds": float64(now.Sub(a.startedAt).Milliseconds()) / 1000,
-		"instances":     map[string]int{"total": len(statuses), "running": running, "failed": failed},
+	body := healthResponse{
+		Status:        "ok",
+		APIVersion:    Version,
+		Time:          timeutil.ISO(now),
+		ServerPID:     os.Getpid(),
+		UptimeSeconds: float64(now.Sub(a.startedAt).Milliseconds()) / 1000,
+		Instances:     counts,
 	}
 	if a.Monitor != nil {
-		body["health"] = a.Monitor.Checks()
+		checks := a.Monitor.Checks()
+		body.Health = &checks
 	}
-	if detailed {
-		restarts := 0
-		if a.Monitor != nil {
-			restarts = a.Monitor.Restarts()
-		}
-		body["metrics"] = map[string]any{
-			"taskSuccesses":  successes,
-			"taskFailures":   failures,
-			"workerRestarts": restarts,
-			"sseConnections": a.eventConnections.Load(),
-		}
-		body["instanceDetails"] = statuses
+	return body, statuses
+}
+
+// withHealth adds the monitor's view to a worker status.
+func (a *API) withHealth(s worker.Status) instanceStatus {
+	out := instanceStatus{Status: s}
+	if a.Monitor != nil {
+		out.Health = a.Monitor.InstanceHealth(s.ID)
 	}
-	return body
+	return out
+}
+
+// statuses of all instances, with their health.
+func (a *API) statuses() []instanceStatus {
+	list := a.Service.Statuses()
+	out := make([]instanceStatus, len(list))
+	for i, s := range list {
+		out[i] = a.withHealth(s)
+	}
+	return out
 }
 
 func (a *API) recovery(w http.ResponseWriter, r *http.Request) (int, any, error) {
-	return 200, a.Monitor.Snapshot(), nil
+	return http.StatusOK, a.Monitor.Snapshot(), nil
 }
 
 func (a *API) recoveryPolicy(w http.ResponseWriter, r *http.Request) (int, any, error) {
-	body, err := readJSON(r)
+	var change health.PolicyUpdate
+	if err := decodeJSON(r, &change, true); err != nil {
+		return 0, nil, err
+	}
+	policy, err := a.Monitor.Policy.Update(change)
 	if err != nil {
 		return 0, nil, err
 	}
-	policy, err := a.Monitor.Policy.Update(body)
-	if err != nil {
-		return 0, nil, err
-	}
-	return 200, map[string]any{"policy": policy}, nil
+	return http.StatusOK, policyApplied{Policy: policy}, nil
 }
 
 func (a *API) listInstances(w http.ResponseWriter, r *http.Request) (int, any, error) {
-	return 200, map[string]any{"instances": a.Service.Statuses()}, nil
+	return http.StatusOK, instancesResponse{Instances: a.statuses()}, nil
 }
 
 func (a *API) getInstance(w http.ResponseWriter, r *http.Request) (int, any, error) {
 	s, err := a.Service.Get(r.PathValue("id"))
-	return 200, s, err
+	if err != nil {
+		return 0, nil, err
+	}
+	return http.StatusOK, a.withHealth(s), nil
 }
 
-func command(s instances.Status, err error, conflict bool) (int, any, error) {
+func (a *API) command(s worker.Status, err error, conflict bool) (int, any, error) {
 	if err != nil {
 		return 0, nil, err
 	}
@@ -390,24 +388,24 @@ func command(s instances.Status, err error, conflict bool) (int, any, error) {
 		if s.LastError != nil {
 			msg = *s.LastError
 		}
-		return 0, nil, errBody(409, "worker_busy", msg)
+		return 0, nil, errBody(http.StatusConflict, "worker_busy", msg)
 	}
-	return 200, s, nil
+	return http.StatusOK, a.withHealth(s), nil
 }
 
 func (a *API) start(w http.ResponseWriter, r *http.Request) (int, any, error) {
 	s, err := a.Service.Start(r.PathValue("id"))
-	return command(s, err, false)
+	return a.command(s, err, false)
 }
 
 func (a *API) stop(w http.ResponseWriter, r *http.Request) (int, any, error) {
 	s, err := a.Service.Stop(r.PathValue("id"))
-	return command(s, err, err == nil && s.State != worker.StateStopped && s.State != worker.StateFailed)
+	return a.command(s, err, err == nil && s.State != worker.StateStopped && s.State != worker.StateFailed)
 }
 
 func (a *API) restart(w http.ResponseWriter, r *http.Request) (int, any, error) {
 	s, err := a.Service.Restart(r.PathValue("id"))
-	return command(s, err, false)
+	return a.command(s, err, false)
 }
 
 func queryInt(r *http.Request, key string, def int) (int, error) {
@@ -458,7 +456,7 @@ func (a *API) configSchema(w http.ResponseWriter, r *http.Request) (int, any, er
 		return 0, nil, badRequest("lang must look like en-US")
 	}
 	var out json.RawMessage
-	err := a.Config.Call(r.Context(), "schema", map[string]any{"instance": id, "lang": lang}, &out)
+	err := a.Config.Call(r.Context(), "schema", schemaParams{Instance: id, Lang: lang}, &out)
 	return 200, out, err
 }
 
@@ -468,7 +466,7 @@ func (a *API) configRead(w http.ResponseWriter, r *http.Request) (int, any, erro
 		return 0, nil, err
 	}
 	var out json.RawMessage
-	err := a.Config.Call(r.Context(), "read", map[string]any{"instance": id}, &out)
+	err := a.Config.Call(r.Context(), "read", sidecar.InstanceParams{Instance: id}, &out)
 	return 200, out, err
 }
 
@@ -477,57 +475,61 @@ func (a *API) configUpdate(w http.ResponseWriter, r *http.Request) (int, any, er
 	if err := a.Service.Require(id); err != nil {
 		return 0, nil, err
 	}
-	body, err := readJSON(r)
-	if err != nil {
-		return 0, nil, err
+	var body configUpdate
+	if e := decodeJSON(r, &body, false); e != nil {
+		if e.status == http.StatusBadRequest {
+			e = badRequest(configUpdateUsage)
+		}
+		return 0, nil, e
 	}
-	obj, isObj := body.(map[string]any)
-	var revision any
 	if match := r.Header.Get("If-Match"); match != "" {
-		revision = strings.Trim(match, `"`)
-	} else if isObj {
-		revision = obj["revision"]
+		revision := strings.Trim(match, `"`)
+		body.Revision = &revision
 	}
-	rev, isStr := revision.(string)
-	if !isObj || !isStr {
-		return 0, nil, badRequest(`Body must be {"revision": "...", "changes": {"Task.Group.Arg": value}}`)
+	if body.Revision == nil || body.Changes == nil {
+		return 0, nil, badRequest(configUpdateUsage)
 	}
 	var out json.RawMessage
-	err = a.Config.Call(r.Context(), "update", map[string]any{"instance": id, "revision": rev, "changes": obj["changes"]}, &out)
-	return 200, out, err
+	err := a.Config.Call(r.Context(), "update", updateParams{Instance: id, Revision: *body.Revision, Changes: body.Changes}, &out)
+	return http.StatusOK, out, err
 }
 
+const configUpdateUsage = `Body must be {"revision": "...", "changes": {"Task.Group.Arg": value}}`
+
 func (a *API) createProfile(w http.ResponseWriter, r *http.Request) (int, any, error) {
-	body, err := readJSON(r)
-	if err != nil {
-		return 0, nil, err
+	var body profileCreate
+	if e := decodeJSON(r, &body, false); e != nil {
+		if e.status == http.StatusBadRequest {
+			message := "Provide a profile name"
+			if e.field == "source" {
+				message = "Provide a source profile name"
+			}
+			e = badRequest(message)
+		}
+		return 0, nil, e
 	}
-	obj, _ := body.(map[string]any)
-	id, ok := obj["id"].(string)
-	if obj == nil || !ok {
+	if body.ID == nil {
 		return 0, nil, badRequest("Provide a profile name")
 	}
-	var source any
-	if raw, present := obj["source"]; present && raw != nil {
-		s, ok := raw.(string)
-		if !ok {
-			return 0, nil, badRequest("Provide a source profile name")
-		}
-		if err := a.Service.Require(s); err != nil {
+	id := *body.ID
+	if body.Source != nil {
+		if err := a.Service.Require(*body.Source); err != nil {
 			return 0, nil, err
 		}
-		source = s
 	}
 	if id != "alas" {
 		for _, inst := range a.Service.List() {
 			if strings.EqualFold(inst.ID, id) {
-				return 0, nil, errBody(409, "profile_exists", "A profile with that name already exists")
+				return 0, nil, errBody(http.StatusConflict, "profile_exists", "A profile with that name already exists")
 			}
 		}
 	}
-	if err := a.Config.Call(r.Context(), "create", map[string]any{"instance": id, "source": source}, nil); err != nil {
+	if err := a.Config.Call(r.Context(), "create", createParams{Instance: id, Source: body.Source}, nil); err != nil {
 		return 0, nil, err
 	}
 	s, err := a.Service.Get(id)
-	return 201, s, err
+	if err != nil {
+		return 0, nil, err
+	}
+	return http.StatusCreated, a.withHealth(s), nil
 }

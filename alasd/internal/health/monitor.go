@@ -22,7 +22,6 @@ import (
 	"sync"
 	"time"
 
-	"alasd/internal/instances"
 	"alasd/internal/timeutil"
 	"alasd/internal/worker"
 )
@@ -150,7 +149,7 @@ type recovery struct {
 
 // Service is what the monitor needs from the instances.
 type Service interface {
-	Statuses() []instances.Status
+	Statuses() []worker.Status
 	Logs(id string, after int64, limit int) (worker.LogChunk, error)
 	// Recover restarts (restart) or starts the worker if its status is still expected
 	Recover(expected worker.Status, restart bool) (*worker.Status, error)
@@ -291,8 +290,7 @@ func (m *Monitor) Tick(ctx context.Context) {
 	if len(backoff) == 0 {
 		backoff = []int{30}
 	}
-	for _, status := range m.Service.Statuses() {
-		s := status.Status
+	for _, s := range m.Service.Statuses() {
 		id := s.ID
 		ip := m.Policy.Instance(id)
 		h := m.classify(s, ip, now)
@@ -505,15 +503,15 @@ func (m *Monitor) Restarts() int {
 	return m.restarts
 }
 
-// InstanceHealth of an instance, nil before the first check.
-func (m *Monitor) InstanceHealth(id string) any {
+// InstanceHealth of an instance (a copy), nil before its first check.
+func (m *Monitor) InstanceHealth(id string) *InstanceHealth {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	h, ok := m.health[id]
 	if !ok {
 		return nil
 	}
-	return h
+	return &h
 }
 
 // Checks of the server and of every instance.
@@ -571,8 +569,14 @@ func (m *Monitor) Checks() Checks {
 	return Checks{Status: overall, Checks: checks}
 }
 
-// Snapshot of the policy and the recovery history, newest first.
-func (m *Monitor) Snapshot() map[string]any {
+// Snapshot of the recovery: the policy and its history (RecoverySnapshot).
+type Snapshot struct {
+	Policy  Policy  `json:"policy"`
+	History []Event `json:"history"` // newest first
+}
+
+// Snapshot of the policy and the recovery history.
+func (m *Monitor) Snapshot() Snapshot {
 	policy := m.Policy.Get()
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -580,5 +584,5 @@ func (m *Monitor) Snapshot() map[string]any {
 	for i, e := range m.history {
 		history[len(m.history)-1-i] = e
 	}
-	return map[string]any{"policy": policy, "history": history}
+	return Snapshot{Policy: policy, History: history}
 }

@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"alasd/internal/instances"
 	"alasd/internal/timeutil"
 	"alasd/internal/worker"
 )
@@ -21,8 +20,8 @@ type fakeService struct {
 	after worker.State
 }
 
-func (f *fakeService) Statuses() []instances.Status {
-	return []instances.Status{{Status: f.status}}
+func (f *fakeService) Statuses() []worker.Status {
+	return []worker.Status{f.status}
 }
 
 func (f *fakeService) Logs(id string, after int64, limit int) (worker.LogChunk, error) {
@@ -70,7 +69,7 @@ func crashed() worker.Status {
 	return worker.Status{ID: "alas", State: "failed", ExitCode: intp(1), LastError: &msg}
 }
 
-func healthOf(m *Monitor) InstanceHealth { return m.InstanceHealth("alas").(InstanceHealth) }
+func healthOf(m *Monitor) InstanceHealth { return *m.InstanceHealth("alas") }
 
 func TestClassification(t *testing.T) {
 	m, svc, _ := setup(t, worker.Status{ID: "alas", State: "running"})
@@ -169,14 +168,14 @@ func TestCrashRestartWithBackoffAndGiveUp(t *testing.T) {
 	if healthOf(m).Recovery.GaveUp {
 		t.Fatal("manual start did not reset gaveUp")
 	}
-	if snap := m.Snapshot()["history"].([]Event); snap[0].Action != "gave_up" && snap[len(snap)-1].Action != "scheduled" {
+	if snap := m.Snapshot().History; snap[0].Action != "gave_up" && snap[len(snap)-1].Action != "scheduled" {
 		t.Fatalf("history order %+v", snap)
 	}
 }
 
 func TestNoRecoveryWhenDisabledOrTakeover(t *testing.T) {
 	m, svc, c := setup(t, crashed())
-	if _, err := m.Policy.Update(map[string]any{"instances": map[string]any{"alas": map[string]any{"autoRestart": false}}}); err != nil {
+	if _, err := m.Policy.Update(PolicyUpdate{Instances: map[string]Override{"alas": {AutoRestart: ptr(false)}}}); err != nil {
 		t.Fatal(err)
 	}
 	m.Tick(t.Context())
@@ -206,7 +205,7 @@ func TestStallRestartOnlyWhenEnabled(t *testing.T) {
 	if len(svc.recovered) != 0 {
 		t.Fatal("stall restarted while restartOnStall is off")
 	}
-	m.Policy.Update(map[string]any{"instances": map[string]any{"alas": map[string]any{"restartOnStall": true}}})
+	m.Policy.Update(PolicyUpdate{Instances: map[string]Override{"alas": {RestartOnStall: ptr(true)}}})
 	m.Tick(t.Context())
 	c.advance(31 * time.Second)
 	m.Tick(t.Context())
@@ -253,32 +252,35 @@ func TestLoginFailureWakesHourlyThenGivesUp(t *testing.T) {
 	}
 }
 
+func ptr[T any](v T) *T { return &v }
+
+// Out-of-range changes are refused and nothing is written; types are checked by the API's
+// decoder (api/decode_test.go).
 func TestPolicyValidationAndPersistence(t *testing.T) {
 	dir := t.TempDir()
 	store := NewPolicyStore(dir)
-	bad := []map[string]any{
-		{"maxRestartsPerHour": 61.0},
-		{"maxRestartsPerHour": 1.5},
-		{"backoffSeconds": []any{}},
-		{"backoffSeconds": []any{-1.0}},
-		{"instances": map[string]any{"alas": map[string]any{"autoRestart": "yes"}}},
-		{"instances": map[string]any{"alas": map[string]any{"stallMinutes": true}}},
-		{"instances": map[string]any{"alas": map[string]any{"nope": 1.0}}},
-		{"nope": 1.0},
+	bad := []PolicyUpdate{
+		{MaxRestartsPerHour: ptr(61)},
+		{MaxRestartsPerHour: ptr(-1)},
+		{BackoffSeconds: []int{}},
+		{BackoffSeconds: []int{30, -1}},
+		{BackoffSeconds: []int{MaxBackoffSeconds + 1}},
+		{Instances: map[string]Override{"alas": {StallMinutes: ptr(MaxStallMinutes + 1)}}},
 	}
 	for _, b := range bad {
 		if _, err := store.Update(b); err == nil {
-			t.Errorf("accepted %v", b)
+			t.Errorf("accepted %+v", b)
 		}
 	}
 	if _, err := os.Stat(filepath.Join(dir, PolicyFile)); err == nil {
 		t.Fatal("invalid change was written")
 	}
-	if _, err := store.Update(map[string]any{"maxRestartsPerHour": 5.0,
-		"instances": map[string]any{"alas": map[string]any{"stallMinutes": 10.0}}}); err != nil {
+	if _, err := store.Update(PolicyUpdate{MaxRestartsPerHour: ptr(5),
+		Instances: map[string]Override{"alas": {StallMinutes: ptr(10)}}}); err != nil {
 		t.Fatal(err)
 	}
-	store.Update(map[string]any{"instances": map[string]any{"alas": map[string]any{"restartOnStall": true}}})
+	// Instance entries merge key by key
+	store.Update(PolicyUpdate{Instances: map[string]Override{"alas": {RestartOnStall: ptr(true)}}})
 	reloaded := NewPolicyStore(dir)
 	ip := reloaded.Instance("alas")
 	if reloaded.Get().MaxRestartsPerHour != 5 || ip.StallMinutes != 10 || !ip.RestartOnStall || !ip.AutoRestart {

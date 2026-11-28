@@ -29,6 +29,18 @@ type Error struct {
 
 func (e *Error) Error() string { return e.Type + ": " + e.Message }
 
+// InstanceParams of the methods that only name an instance (read, tasks).
+type InstanceParams struct {
+	Instance string `json:"instance"`
+}
+
+// request is one line to the sidecar; its answer carries the same ID.
+type request struct {
+	ID     int64  `json:"id"`
+	Method string `json:"method"`
+	Params any    `json:"params"`
+}
+
 // ErrUnavailable means the sidecar could not be started or answered nothing.
 var ErrUnavailable = errors.New("config helper is not available")
 
@@ -117,13 +129,14 @@ func (c *Client) acquire(ctx context.Context) error {
 
 func (c *Client) release() { <-c.turn }
 
-// Call a method; result is decoded into out (may be nil).
+// Call a method with params (a struct or nil, sent as JSON); the result is decoded into out
+// (may be nil).
 //
 // When ctx ends first, Call returns ctx's error but leaves the sidecar alone: the request
 // may already be running, and stopping Python halfway through a config write is worse than
 // letting it finish. Its late answer is skipped by the next call. A request still waiting
 // for its turn when ctx ends is never sent.
-func (c *Client) Call(ctx context.Context, method string, params map[string]any, out any) error {
+func (c *Client) Call(ctx context.Context, method string, params, out any) error {
 	if err := c.acquire(ctx); err != nil {
 		return err
 	}
@@ -136,7 +149,7 @@ func (c *Client) Call(ctx context.Context, method string, params map[string]any,
 	}
 	c.nextID++
 	id := c.nextID
-	req, err := json.Marshal(map[string]any{"id": id, "method": method, "params": params})
+	req, err := json.Marshal(request{ID: id, Method: method, Params: params})
 	if err != nil {
 		return err
 	}

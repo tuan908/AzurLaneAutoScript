@@ -3,9 +3,10 @@ package health
 import (
 	"fmt"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"sync"
 
 	"gopkg.in/yaml.v3"
@@ -129,20 +130,41 @@ type ValidationError string
 
 func (e ValidationError) Error() string { return string(e) }
 
-func asInt(v any) (int, bool) {
-	f, ok := v.(float64)
-	if !ok || f != float64(int(f)) {
-		return 0, false
-	}
-	return int(f), true
+// PolicyUpdate is a change of the policy (PolicyUpdate in openapi.json): only the fields
+// that are set change, and instance entries are merged key by key.
+type PolicyUpdate struct {
+	MaxRestartsPerHour *int                `json:"maxRestartsPerHour"`
+	BackoffSeconds     []int               `json:"backoffSeconds"` // nil: unchanged
+	Instances          map[string]Override `json:"instances"`
 }
 
-// Update applies changes decoded from JSON: {"maxRestartsPerHour": n, "backoffSeconds": [n],
-// "instances": {id: {...}}}; instance entries are merged key by key.
-func (s *PolicyStore) Update(changes any) (Policy, error) {
-	obj, ok := changes.(map[string]any)
-	if !ok {
-		return Policy{}, ValidationError("Policy must be an object")
+// Validate checks the ranges of the contract; types are the decoder's job.
+func (u PolicyUpdate) Validate() error {
+	if n := u.MaxRestartsPerHour; n != nil && (*n < 0 || *n > MaxRestartsPerHour) {
+		return ValidationError(fmt.Sprintf("maxRestartsPerHour must be an integer from 0 to %d", MaxRestartsPerHour))
+	}
+	if u.BackoffSeconds != nil {
+		if len(u.BackoffSeconds) == 0 {
+			return ValidationError("backoffSeconds must be a list of seconds")
+		}
+		for _, n := range u.BackoffSeconds {
+			if n < 0 || n > MaxBackoffSeconds {
+				return ValidationError(fmt.Sprintf("backoffSeconds must be a list of seconds from 0 to %d", MaxBackoffSeconds))
+			}
+		}
+	}
+	for _, id := range slices.Sorted(maps.Keys(u.Instances)) {
+		if n := u.Instances[id].StallMinutes; n != nil && (*n < 0 || *n > MaxStallMinutes) {
+			return ValidationError(fmt.Sprintf("instances.%s.stallMinutes must be 0 to %d", id, MaxStallMinutes))
+		}
+	}
+	return nil
+}
+
+// Update validates and applies a change, then writes the policy; on an error nothing changed.
+func (s *PolicyStore) Update(u PolicyUpdate) (Policy, error) {
+	if err := u.Validate(); err != nil {
+		return Policy{}, err
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -153,72 +175,24 @@ func (s *PolicyStore) Update(changes any) (Policy, error) {
 		current = s.load()
 	}
 	next := current.clone()
-	keys := make([]string, 0, len(obj))
-	for k := range obj {
-		keys = append(keys, k)
+	if u.MaxRestartsPerHour != nil {
+		next.MaxRestartsPerHour = *u.MaxRestartsPerHour
 	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		value := obj[key]
-		switch key {
-		case "maxRestartsPerHour":
-			n, ok := asInt(value)
-			if !ok || n < 0 || n > MaxRestartsPerHour {
-				return Policy{}, ValidationError(fmt.Sprintf("maxRestartsPerHour must be an integer from 0 to %d", MaxRestartsPerHour))
-			}
-			next.MaxRestartsPerHour = n
-		case "backoffSeconds":
-			list, ok := value.([]any)
-			if !ok || len(list) == 0 {
-				return Policy{}, ValidationError("backoffSeconds must be a list of seconds")
-			}
-			var secs []int
-			for _, item := range list {
-				n, ok := asInt(item)
-				if !ok || n < 0 || n > MaxBackoffSeconds {
-					return Policy{}, ValidationError("backoffSeconds must be a list of seconds")
-				}
-				secs = append(secs, n)
-			}
-			next.BackoffSeconds = secs
-		case "instances":
-			entries, ok := value.(map[string]any)
-			if !ok {
-				return Policy{}, ValidationError("instances must be an object")
-			}
-			for iid, raw := range entries {
-				entry, ok := raw.(map[string]any)
-				if !ok {
-					return Policy{}, ValidationError(fmt.Sprintf("instances.%s must be an object", iid))
-				}
-				merged := next.Instances[iid]
-				for k, v := range entry {
-					switch k {
-					case "autoRestart", "restartOnStall":
-						b, ok := v.(bool)
-						if !ok {
-							return Policy{}, ValidationError(fmt.Sprintf("instances.%s.%s must be true or false", iid, k))
-						}
-						if k == "autoRestart" {
-							merged.AutoRestart = &b
-						} else {
-							merged.RestartOnStall = &b
-						}
-					case "stallMinutes":
-						n, ok := asInt(v)
-						if _, isBool := v.(bool); isBool || !ok || n < 0 || n > MaxStallMinutes {
-							return Policy{}, ValidationError(fmt.Sprintf("instances.%s.stallMinutes must be 0 to %d", iid, MaxStallMinutes))
-						}
-						merged.StallMinutes = &n
-					default:
-						return Policy{}, ValidationError(fmt.Sprintf("Unknown setting instances.%s.%s", iid, k))
-					}
-				}
-				next.Instances[iid] = merged
-			}
-		default:
-			return Policy{}, ValidationError(fmt.Sprintf("Unknown setting %s", key))
+	if u.BackoffSeconds != nil {
+		next.BackoffSeconds = slices.Clone(u.BackoffSeconds)
+	}
+	for id, change := range u.Instances {
+		merged := next.Instances[id]
+		if change.AutoRestart != nil {
+			merged.AutoRestart = change.AutoRestart
 		}
+		if change.RestartOnStall != nil {
+			merged.RestartOnStall = change.RestartOnStall
+		}
+		if change.StallMinutes != nil {
+			merged.StallMinutes = change.StallMinutes
+		}
+		next.Instances[id] = merged
 	}
 	if err := s.write(next); err != nil {
 		return Policy{}, err

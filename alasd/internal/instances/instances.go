@@ -26,12 +26,6 @@ type Instance struct {
 	Func string `json:"func"`
 }
 
-// Status of an instance with its health.
-type Status struct {
-	worker.Status
-	Health any `json:"health"`
-}
-
 // Task in the scheduler queue.
 type Task struct {
 	Command string  `json:"command"`
@@ -50,8 +44,6 @@ type Service struct {
 	Root    string
 	Workers *worker.Registry
 	Config  *sidecar.Client
-	// Health of an instance, set by the health monitor; nil value means no health yet
-	Health func(id string) any
 }
 
 // List the configured instances like module.config.utils.alas_instance(): config/<name>.json for
@@ -109,66 +101,59 @@ func (s *Service) Func(id string) string {
 	return inst.Func
 }
 
-func (s *Service) status(m *worker.Manager) Status {
-	st := Status{Status: m.Status()}
-	if s.Health != nil {
-		st.Health = s.Health(m.ID)
-	}
-	return st
-}
-
-// Statuses of all instances.
-func (s *Service) Statuses() []Status {
+// Statuses of all instances, in the order of List. The health of each comes from the health
+// monitor, which reads these: the API puts the two together.
+func (s *Service) Statuses() []worker.Status {
 	list := s.List()
-	out := make([]Status, 0, len(list))
+	out := make([]worker.Status, 0, len(list))
 	for _, inst := range list {
-		out = append(out, s.status(s.Workers.Get(inst.ID)))
+		out = append(out, s.Workers.Get(inst.ID).Status())
 	}
 	return out
 }
 
 // Get the status of an instance.
-func (s *Service) Get(id string) (Status, error) {
+func (s *Service) Get(id string) (worker.Status, error) {
 	if err := s.Require(id); err != nil {
-		return Status{}, err
+		return worker.Status{}, err
 	}
-	return s.status(s.Workers.Get(id)), nil
+	return s.Workers.Get(id).Status(), nil
 }
 
 // Start the worker of an instance unless it runs.
-func (s *Service) Start(id string) (Status, error) {
+func (s *Service) Start(id string) (worker.Status, error) {
 	inst, err := s.find(id)
 	if err != nil {
-		return Status{}, err
+		return worker.Status{}, err
 	}
 	m := s.Workers.Get(id)
 	if _, err := m.Start(inst.Func); err != nil {
-		return Status{}, err
+		return worker.Status{}, err
 	}
-	return s.status(m), nil
+	return m.Status(), nil
 }
 
 // Stop the worker of an instance, killing it if it does not stop by itself.
-func (s *Service) Stop(id string) (Status, error) {
+func (s *Service) Stop(id string) (worker.Status, error) {
 	if err := s.Require(id); err != nil {
-		return Status{}, err
+		return worker.Status{}, err
 	}
 	m := s.Workers.Get(id)
 	m.Stop()
-	return s.status(m), nil
+	return m.Status(), nil
 }
 
 // Restart the worker of an instance.
-func (s *Service) Restart(id string) (Status, error) {
+func (s *Service) Restart(id string) (worker.Status, error) {
 	inst, err := s.find(id)
 	if err != nil {
-		return Status{}, err
+		return worker.Status{}, err
 	}
 	m := s.Workers.Get(id)
 	if _, err := m.Restart(inst.Func); err != nil {
-		return Status{}, err
+		return worker.Status{}, err
 	}
-	return s.status(m), nil
+	return m.Status(), nil
 }
 
 // Recover restarts (restart) or starts the worker if its status is still expected.
@@ -201,7 +186,7 @@ func (s *Service) Tasks(ctx context.Context, id string) (Tasks, error) {
 		Pending []Task `json:"pending"`
 		Waiting []Task `json:"waiting"`
 	}
-	if err := s.Config.Call(ctx, "tasks", map[string]any{"instance": id}, &queue); err != nil {
+	if err := s.Config.Call(ctx, "tasks", sidecar.InstanceParams{Instance: id}, &queue); err != nil {
 		return out, err
 	}
 	pending, waiting := append([]Task{}, queue.Pending...), append([]Task{}, queue.Waiting...)

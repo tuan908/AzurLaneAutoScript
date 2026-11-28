@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"alasd/internal/health"
-	"alasd/internal/instances"
 )
 
 const (
@@ -64,13 +63,13 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 	}
 	eventID := 0
 	lastBeat := time.Now()
-	if !send("retry: 3000\n\n") || !send(sse("resync", map[string]string{"streamId": a.streamID}, 0)) {
+	if !send("retry: 3000\n\n") || !send(sse("resync", resync{StreamID: a.streamID}, 0)) {
 		return
 	}
 	ticker := time.NewTicker(eventsPoll)
 	defer ticker.Stop()
 	for ctx.Err() == nil {
-		statuses := a.Service.Statuses()
+		statuses := a.statuses()
 		active := map[string]bool{}
 		for _, s := range statuses {
 			active[s.ID] = true
@@ -86,7 +85,7 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 			if key := statusKey(s); statusSeen[id] != key {
 				statusSeen[id] = key
 				eventID++
-				if !send(sse("instance.status.changed", map[string]any{"instanceId": id, "data": s}, eventID)) {
+				if !send(sse("instance.status.changed", statusChanged{InstanceID: id, Data: s}, eventID)) {
 					return
 				}
 			}
@@ -104,11 +103,11 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 			}
 			missed := chunk.Lines[0].Seq > seen+1
 			logSeen[id] = chunk.LastSeq
-			if missed && !send(sse("resync", map[string]string{"streamId": a.streamID}, 0)) {
+			if missed && !send(sse("resync", resync{StreamID: a.streamID}, 0)) {
 				return
 			}
 			eventID++
-			if !send(sse("log.appended", map[string]any{"instanceId": id, "lines": chunk.Lines}, eventID)) {
+			if !send(sse("log.appended", logAppended{InstanceID: id, Lines: chunk.Lines}, eventID)) {
 				return
 			}
 		}
@@ -127,10 +126,10 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 }
 
 // statusKey changes when the dashboard should get a new status of an instance.
-func statusKey(s instances.Status) string {
+func statusKey(s instanceStatus) string {
 	var h health.InstanceHealth
-	if v, ok := s.Health.(health.InstanceHealth); ok {
-		h = v
+	if s.Health != nil {
+		h = *s.Health
 	}
 	stalledDetail := ""
 	if h.State == health.StateStalled {

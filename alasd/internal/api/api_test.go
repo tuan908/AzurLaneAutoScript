@@ -113,7 +113,6 @@ func newEnv(t *testing.T, password string) *env {
 	t.Cleanup(config.Close)
 	service := &instances.Service{Root: root, Workers: registry, Config: config}
 	monitor := health.NewMonitor(service, health.NewPolicyStore(root))
-	service.Health = monitor.InstanceHealth
 	a := New(&API{Root: root, Service: service, Config: config, Monitor: monitor, Password: password})
 	srv := httptest.NewServer(a.Handler())
 	t.Cleanup(func() {

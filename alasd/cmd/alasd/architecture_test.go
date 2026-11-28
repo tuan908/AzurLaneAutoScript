@@ -20,7 +20,7 @@ var allowed = map[string][]string{
 	"worker":    {"proc", "timeutil"},
 	"sidecar":   {"proc"},
 	"instances": {"sidecar", "worker"},
-	"health":    {"instances", "timeutil", "worker"},
+	"health":    {"timeutil", "worker"},
 	// worker: the State constants of the instance statuses it serves
 	"api": {"health", "instances", "sidecar", "timeutil", "worker"},
 }
