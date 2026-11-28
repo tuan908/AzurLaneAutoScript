@@ -4,6 +4,7 @@ import { confirm } from "@ui-sdk/react/alert-dialog";
 import { useEffect, useEffectEvent, useMemo, useState } from "react";
 
 import type { ConfigField, ConfigTask } from "@/api/client";
+import { useUrlState } from "@/shared/hooks/use-url-state";
 import { QueryNotice } from "@/shared/ui/query-content";
 
 import { readShowKeys, saveShowKeys, useLang } from "./lang";
@@ -49,8 +50,11 @@ function searchFields(
 
 export function Settings() {
   const { instanceId: id } = route.useParams();
-  const { q: search, task: taskId, menu: menuId, changed: changedOnly } = route.useSearch();
+  const { q, task: taskId, menu: menuId, changed: changedOnly } = route.useSearch();
   const navigate = route.useNavigate();
+  const setSearch = (patch: { q?: string; changed?: boolean }) =>
+    void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
+  const [search, setSearchText] = useUrlState(q, (next) => setSearch({ q: next }));
   const lang = useLang();
   const [showKeys, setShowKeys] = useState(readShowKeys);
   const editor = useConfigEditor(id);
@@ -110,8 +114,6 @@ export function Settings() {
   );
   if (!schema.data || !doc.data) return notices;
 
-  const setSearch = (patch: { q?: string; changed?: boolean }) =>
-    void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
   const settingsEditor: SettingsEditor = {
     instanceId: id,
     revision: doc.data.revision,
@@ -137,7 +139,7 @@ export function Settings() {
       {notices}
       <div className="grid min-w-0 grid-cols-1 items-start gap-4 split:grid-cols-[250px_minmax(0,1fr)]">
         <SettingsNav>
-          <SettingsNav.Search value={search} onChange={(q) => setSearch({ q })} />
+          <SettingsNav.Search value={search} onChange={setSearchText} />
           <SettingsNav.Menus
             menus={menus}
             openMenuId={hits ? undefined : currentMenu?.id}

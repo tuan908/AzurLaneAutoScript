@@ -18,6 +18,7 @@ import {
 } from "react";
 
 import type { LogLine } from "@/api/client";
+import { useControllableState, type ChangeDetails } from "@/shared/hooks/use-controllable-state";
 import { Button } from "@/shared/ui/button";
 import { Icon } from "@/shared/ui/icon";
 import { downloadText } from "@/shared/utils/download";
@@ -38,7 +39,7 @@ type LogViewerState = {
   follow: boolean;
   newLines: number;
   pause: () => void;
-  jumpToLatest: () => void;
+  jumpToLatest: (reason?: FollowChangeReason) => void;
   onScroll: () => void;
   scrollRegion: RefObject<HTMLDivElement | null>;
   virtualizer: Virtualizer<HTMLDivElement, Element>;
@@ -52,10 +53,24 @@ function useLogViewer() {
   return state;
 }
 
+// What turned following on or off
+export type FollowChangeReason = "scroll" | "toggle" | "jump";
+type FollowProps = {
+  follow?: boolean | undefined;
+  defaultFollow?: boolean | undefined;
+  onFollowChange?:
+    | ((follow: boolean, details: ChangeDetails<FollowChangeReason>) => void)
+    | undefined;
+};
+
 // Follows the end of the list until the reader scrolls up, and counts what arrived since
-function useFollow(lines: readonly LogLine[]) {
+function useFollow(lines: readonly LogLine[], props: FollowProps) {
   "use no memo";
-  const [follow, setFollow] = useState(true);
+  const [follow, setFollow] = useControllableState<boolean, FollowChangeReason>({
+    value: props.follow,
+    defaultValue: props.defaultFollow ?? true,
+    onChange: props.onFollowChange,
+  });
   const [pausedAfter, setPausedAfter] = useState(0);
   const scrollRegion = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line react/incompatible-library -- This hook opts out of React Compiler and keeps the virtualizer local.
@@ -72,9 +87,9 @@ function useFollow(lines: readonly LogLine[]) {
     if (follow && lines.length > 0) virtualizer.scrollToIndex(lines.length - 1, { align: "end" });
   }, [lines, follow, virtualizer]);
 
-  const setPaused = (paused: boolean) => {
+  const setPaused = (paused: boolean, reason: FollowChangeReason) => {
     if (paused === !follow) return;
-    setFollow(!paused);
+    setFollow(!paused, reason);
     if (paused) setPausedAfter(lines.at(-1)?.seq ?? 0);
   };
   return {
@@ -82,15 +97,15 @@ function useFollow(lines: readonly LogLine[]) {
     newLines: follow ? 0 : lines.filter((line) => line.seq > pausedAfter).length,
     scrollRegion,
     virtualizer,
-    pause: () => setPaused(true),
-    jumpToLatest: () => {
-      setPaused(false);
+    pause: () => setPaused(true, "toggle"),
+    jumpToLatest: (reason: FollowChangeReason = "jump") => {
+      setPaused(false, reason);
       if (lines.length) virtualizer.scrollToIndex(lines.length - 1, { align: "end" });
     },
     onScroll: () => {
       const region = scrollRegion.current;
       if (!region) return;
-      setPaused(region.scrollHeight - region.scrollTop - region.clientHeight > 48);
+      setPaused(region.scrollHeight - region.scrollTop - region.clientHeight > 48, "scroll");
     },
   };
 }
@@ -100,7 +115,8 @@ export function LogViewer({
   severities,
   total,
   children,
-}: {
+  ...followProps
+}: FollowProps & {
   lines: readonly LogLine[];
   severities: ReadonlyMap<number, Severity>;
   // Lines before filtering
@@ -108,7 +124,7 @@ export function LogViewer({
   children: ReactNode;
 }) {
   "use no memo";
-  const follow = useFollow(lines);
+  const follow = useFollow(lines, followProps);
   return (
     <LogViewerContext value={{ lines, severities, total, ...follow }}>
       <section
@@ -178,7 +194,7 @@ function FollowToggle() {
         id="follow-logs"
         aria-label="Follow logs"
         checked={follow}
-        onCheckedChange={(next) => (next === true ? jumpToLatest() : pause())}
+        onCheckedChange={(next) => (next === true ? jumpToLatest("toggle") : pause())}
       >
         <CheckboxIndicator />
       </Checkbox>
@@ -258,7 +274,7 @@ function JumpToLatest() {
       size="small"
       variant="primary"
       className="absolute right-5 bottom-3 shadow-alas-lg"
-      onClick={jumpToLatest}
+      onClick={() => jumpToLatest()}
     >
       <Icon name="download" />
       {newLines > 0 ? `Jump to latest (${newLines.toLocaleString()} new)` : "Jump to latest"}

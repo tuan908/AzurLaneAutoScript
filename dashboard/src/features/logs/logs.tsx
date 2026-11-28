@@ -2,6 +2,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { useMemo } from "react";
 
 import type { LogLine } from "@/api/client";
+import { useUrlState } from "@/shared/hooks/use-url-state";
 
 import { lineSeverities, type Severity } from "./log-severity";
 import { useLogs } from "./log-store";
@@ -29,14 +30,15 @@ export function Logs() {
   const { filter, level } = route.useSearch();
   const navigate = route.useNavigate();
   const lines = useLogs(instanceId);
-  const { severities, visible } = useFilteredLines(lines, filter, level);
   const setSearch = (patch: Partial<LogsSearch>) =>
     void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
+  const [filterText, setFilterText] = useUrlState(filter, (next) => setSearch({ filter: next }));
+  const { severities, visible } = useFilteredLines(lines, filterText, level);
 
   return (
     <LogViewer lines={visible} severities={severities} total={lines.length}>
       <LogViewer.Toolbar>
-        <LogViewer.Filter value={filter} onChange={(next) => setSearch({ filter: next })} />
+        <LogViewer.Filter value={filterText} onChange={setFilterText} />
         <LogViewer.Level value={level} onChange={(next) => setSearch({ level: next })} />
         <LogViewer.FollowToggle />
         <LogViewer.Export fileName={`${instanceId}-log.txt`} />

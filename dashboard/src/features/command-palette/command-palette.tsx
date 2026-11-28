@@ -10,6 +10,7 @@ import {
   CommandList,
   CommandSeparator,
 } from "@ui-sdk/react/command";
+import type { CommandQueryChangeReason } from "@ui-sdk/react/command";
 import {
   Dialog,
   DialogBackdrop,
@@ -17,11 +18,13 @@ import {
   DialogShortcut,
   DialogTitle,
   DialogTrigger,
+  type DialogOpenChangeReason,
 } from "@ui-sdk/react/dialog";
 import { mergeProps } from "@ui-sdk/react/primitive";
-import { createContext, use, useState, type ComponentProps, type ReactNode } from "react";
+import { createContext, use, type ComponentProps, type ReactNode } from "react";
 
 import type { InstanceStatus } from "@/api/client";
+import { useControllableState, type ChangeDetails } from "@/shared/hooks/use-controllable-state";
 import { toneDot } from "@/shared/ui/status-badge";
 import { THEMES, type Theme } from "@/shared/utils/theme";
 
@@ -47,23 +50,43 @@ function usePalette() {
   return state;
 }
 
-export function CommandPalette({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) => void }) {
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+// "action": a command ran, which closes the palette
+export type PaletteOpenReason = DialogOpenChangeReason | "action";
+// "close": closing the palette clears what was typed
+export type PaletteQueryReason = CommandQueryChangeReason | "close";
+
+type CommandPaletteProps = {
+  theme: Theme;
+  onTheme: (t: Theme) => void;
+  open?: boolean | undefined;
+  defaultOpen?: boolean | undefined;
+  onOpenChange?: ((open: boolean, details: ChangeDetails<PaletteOpenReason>) => void) | undefined;
+  query?: string | undefined;
+  defaultQuery?: string | undefined;
+  onQueryChange?: ((query: string, details: ChangeDetails<PaletteQueryReason>) => void) | undefined;
+};
+
+export function CommandPalette({ theme, onTheme, ...props }: CommandPaletteProps) {
+  const [open, setOpen] = useControllableState<boolean, PaletteOpenReason>({
+    value: props.open,
+    defaultValue: props.defaultOpen ?? false,
+    onChange: props.onOpenChange,
+  });
+  const [query, setQuery] = useControllableState<string, PaletteQueryReason>({
+    value: props.query,
+    defaultValue: props.defaultQuery ?? "",
+    onChange: props.onQueryChange,
+  });
   const { instanceId } = useDashboardRoute();
   const current = useInstances().data?.find((i) => i.id === instanceId);
-  const close = () => {
-    setOpen(false);
-    setQuery("");
-  };
 
   return (
     <PaletteContext value={{ open, query, current }}>
       <Dialog
         open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          if (!next) setQuery("");
+        onOpenChange={(next, details) => {
+          setOpen(next, details.reason);
+          if (!next) setQuery("", "close");
         }}
       >
         <DialogTrigger
@@ -79,9 +102,12 @@ export function CommandPalette({ theme, onTheme }: { theme: Theme; onTheme: (t: 
           <DialogTitle className="sr-only">Command palette</DialogTitle>
           {/* Each item does its own work in onSelect, which runs before onAction; onAction closes */}
           <Command
-            onAction={close}
+            onAction={() => {
+              setOpen(false, "action");
+              setQuery("", "close");
+            }}
             query={query}
-            onQueryChange={setQuery}
+            onQueryChange={(next, details) => setQuery(next, details.reason)}
             loop
             filter="contains"
             className="flex w-full max-w-none flex-col rounded-none border-0 bg-transparent shadow-none"
