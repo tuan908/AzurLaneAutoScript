@@ -94,6 +94,9 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 	_ = enc.Encode(body)
 }
 
+// statusClientClosed is nginx's "client closed request": the client left before the answer.
+const statusClientClosed = 499
+
 // mapError turns service errors into API errors, like ControlApi._map_error.
 func mapError(err error) *apiError {
 	var ae *apiError
@@ -133,7 +136,7 @@ func mapError(err error) *apiError {
 	// The client left (or the caller gave up): nobody reads the answer, but the access log
 	// shows it. 499 is nginx's "client closed request".
 	if errors.Is(err, context.Canceled) {
-		return errBody(499, "client_closed_request", "The request was cancelled")
+		return errBody(statusClientClosed, "client_closed_request", "The request was cancelled")
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return errBody(http.StatusGatewayTimeout, "timeout", "The request took too long")

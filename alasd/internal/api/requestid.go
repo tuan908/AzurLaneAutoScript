@@ -72,6 +72,9 @@ func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter 
 // by design.
 func accessLevel(r *http.Request, status int, elapsed time.Duration) slog.Level {
 	switch {
+	case status == statusClientClosed:
+		// Routine: the dashboard cancels a query when its view unmounts
+		return slog.LevelDebug
 	case status >= 500:
 		return slog.LevelError
 	case status >= 400:
