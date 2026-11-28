@@ -122,7 +122,7 @@ export function SettingField({
     String(field.default);
   return (
     <div
-      className={`-mx-2 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-alas-sm border-t border-edge px-2 py-3 min-[981px]:grid-cols-[minmax(0,1fr)_minmax(16rem,40%)] ${error ? "bg-bad-soft/70 shadow-[inset_3px_0_0_var(--bad)]" : edited ? "bg-warn-soft/70 shadow-[inset_3px_0_0_var(--warn)]" : ""}`}
+      className={`-mx-2 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-alas-sm border-t border-edge px-2 py-3 split:grid-cols-[minmax(0,1fr)_minmax(16rem,40%)] ${error ? "bg-bad-soft/70 shadow-[inset_3px_0_0_var(--bad)]" : edited ? "bg-warn-soft/70 shadow-[inset_3px_0_0_var(--warn)]" : ""}`}
     >
       {/* Only the label text is in <label>: the badge and Reset button would join the name */}
       <div className="flex flex-col gap-0.5 text-[13px] font-semibold">

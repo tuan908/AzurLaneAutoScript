@@ -45,6 +45,20 @@
   --term-warn: #ffd60a;
   --term-bad: #ff6961;
   --term-sel: #2c2c2e;
+  /* The terminal stays dark in both themes: its toolbar, fields and the log highlighting */
+  --term-bar: #242426;
+  --term-bar-edge: #38383a;
+  --term-field: #1c1c1e;
+  --term-field-edge: #3a3a3c;
+  --term-knob: #48484a;
+  --log-info: #5ac8fa;
+  --log-section: #da8fff;
+  --log-task: #30d158;
+  --log-quote: #ffb07a;
+  --log-tag: #66d4cf;
+  --log-button: #ff9f0a;
+  --log-literal: #ff8fb1;
+  --log-number: #c8b3ff;
 
   --radius: 12px;
   --radius-sm: 8px;
@@ -162,6 +176,24 @@
   --color-terminal-warn: var(--term-warn);
   --color-terminal-bad: var(--term-bad);
   --color-terminal-sel: var(--term-sel);
+  --color-terminal-bar: var(--term-bar);
+  --color-terminal-bar-edge: var(--term-bar-edge);
+  --color-terminal-field: var(--term-field);
+  --color-terminal-field-edge: var(--term-field-edge);
+  --color-terminal-knob: var(--term-knob);
+  --color-log-info: var(--log-info);
+  --color-log-section: var(--log-section);
+  --color-log-task: var(--log-task);
+  --color-log-quote: var(--log-quote);
+  --color-log-tag: var(--log-tag);
+  --color-log-button: var(--log-button);
+  --color-log-literal: var(--log-literal);
+  --color-log-number: var(--log-number);
+  /* Layout widths: phones (max-phone:), the side rail of instances (rail:), and the
+     settings sidebar (split:) */
+  --breakpoint-phone: 600px;
+  --breakpoint-rail: 861px;
+  --breakpoint-split: 981px;
   --font-sans: var(--font);
   --font-code: var(--mono);
   --radius-alas: var(--radius);

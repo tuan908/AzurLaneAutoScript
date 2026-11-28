@@ -39,7 +39,7 @@ export function HealthPanel() {
 
   return (
     <>
-      <dl className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(150px,1fr))] max-[600px]:grid-cols-2">
+      <dl className="grid gap-3 grid-cols-[repeat(auto-fit,minmax(150px,1fr))] max-phone:grid-cols-2">
         <Metric label="Health">{h ? (HEALTH_LABEL[h.state] ?? h.state) : "—"}</Metric>
         <Metric label="Restarts last hour">
           {rec ? rec.restartsLastHour : "—"}

@@ -11,8 +11,11 @@ const THEME_KEY = "alas.theme";
 export function useTheme(): [Theme, (t: Theme) => void] {
   const [theme, setTheme] = useState<Theme>(() => loadPreference(THEME_KEY, ThemeSchema, "system"));
   useEffect(() => {
-    if (theme === "system") delete document.documentElement.dataset["theme"];
-    else document.documentElement.dataset["theme"] = theme;
+    if (theme === "system") {
+      delete document.documentElement.dataset["theme"];
+    } else {
+      document.documentElement.dataset["theme"] = theme;
+    }
     savePreference(THEME_KEY, theme);
   }, [theme]);
   return [theme, setTheme];

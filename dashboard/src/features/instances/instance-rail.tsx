@@ -36,10 +36,10 @@ export function InstanceRail({
   };
   return (
     <nav
-      className="flex min-h-0 gap-1.5 overflow-x-auto border-b border-edge bg-panel-2 px-3 py-3.5 min-[861px]:flex-col min-[861px]:overflow-y-auto min-[861px]:border-r min-[861px]:border-b-0"
+      className="flex min-h-0 gap-1.5 overflow-x-auto border-b border-edge bg-panel-2 px-3 py-3.5 rail:flex-col rail:overflow-y-auto rail:border-r rail:border-b-0"
       aria-label="Instances"
     >
-      <div className="hidden items-center justify-between px-1 pb-1 min-[861px]:flex">
+      <div className="hidden items-center justify-between px-1 pb-1 rail:flex">
         <SectionLabel>Instances</SectionLabel>
         <span className="text-subtle text-xs">{instances.length}</span>
       </div>
@@ -57,7 +57,7 @@ export function InstanceRail({
         return (
           <SdkButton
             key={s.id}
-            className="grid! h-auto! min-h-16 w-full min-w-50 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 rounded-alas! border border-transparent! bg-transparent! px-3 py-2.5 text-left transition-colors hover:bg-fill! aria-[current=true]:bg-panel! aria-[current=true]:shadow-raised min-[861px]:min-w-0"
+            className="grid! h-auto! min-h-16 w-full min-w-50 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 rounded-alas! border border-transparent! bg-transparent! px-3 py-2.5 text-left transition-colors hover:bg-fill! aria-[current=true]:bg-panel! aria-[current=true]:shadow-raised rail:min-w-0"
             onClick={() => onSelect(s.id)}
             aria-current={s.id === selected ? "true" : undefined}
           >
@@ -80,7 +80,7 @@ export function InstanceRail({
       })}
       <Button
         ref={trigger}
-        className="min-w-32.5 text-secondary! min-[861px]:mt-1.5"
+        className="min-w-32.5 text-secondary! rail:mt-1.5"
         onClick={() => setCreating(true)}
       >
         <Icon name="plus" />

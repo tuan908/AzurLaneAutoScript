@@ -24,7 +24,7 @@ export function RecoveryHistory({ instanceId }: { instanceId: string }) {
     <Card
       heading="Recovery history"
       description="newest first, kept until the server restarts"
-      className="min-[861px]:flex-1"
+      className="rail:flex-1"
     >
       <QueryContent query={recovery} label="recovery history">
         {(data) => {

@@ -25,7 +25,7 @@ export function Overview() {
     <>
       <OverviewMetrics status={status} />
 
-      <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] min-[861px]:min-h-80 min-[861px]:flex-1">
+      <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] rail:min-h-80 rail:flex-1">
         <Card
           heading="Up next"
           action={
@@ -91,7 +91,7 @@ function OverviewMetrics({ status }: { status: InstanceStatus }) {
   const alive = status.state === "running" || status.state === "starting";
   const now = useNow((alive && status.startedAt) || status.lastActivityAt ? 1000 : null);
   return (
-    <dl className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3 max-[600px]:grid-cols-2">
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3 max-phone:grid-cols-2">
       <Metric label="Current task">{status.currentTask ?? (alive ? "Waiting" : "—")}</Metric>
       <Metric label="Uptime">{alive ? since(status.startedAt, now) : "—"}</Metric>
       <Metric label="Last activity">

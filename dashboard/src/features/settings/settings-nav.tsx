@@ -44,7 +44,7 @@ export function SettingsNav({
 }) {
   return (
     <aside
-      className="flex max-h-100 flex-col gap-2.5 overflow-hidden rounded-alas border border-edge bg-panel p-3 shadow-alas min-[981px]:sticky min-[981px]:top-30 min-[981px]:max-h-[calc(100vh-140px)]"
+      className="flex max-h-100 flex-col gap-2.5 overflow-hidden rounded-alas border border-edge bg-panel p-3 shadow-alas split:sticky split:top-30 split:max-h-[calc(100vh-140px)]"
       aria-label="Settings menu"
     >
       <Input

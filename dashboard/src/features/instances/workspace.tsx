@@ -32,14 +32,14 @@ export function Workspace({ status, children }: { status: InstanceStatus; childr
 
   return (
     <>
-      <div className="sticky top-0 z-5 border-b border-edge bg-canvas/80 px-4 pt-4.5 backdrop-blur-xl backdrop-saturate-150 min-[861px]:px-6">
+      <div className="sticky top-0 z-5 border-b border-edge bg-canvas/80 px-4 pt-4.5 backdrop-blur-xl backdrop-saturate-150 rail:px-6">
         <div className="flex flex-wrap items-center gap-3 [&_h2]:min-w-0 [&_h2]:wrap-anywhere">
           <h2 className="text-2xl! font-bold! tracking-tight">{status.id}</h2>
           <StatusBadge tone={tone.tone} pulse={status.state === "running"} large>
             {tone.label}
           </StatusBadge>
           <WorkerStatusLine status={status} />
-          <div className="ml-auto flex gap-2 max-[600px]:w-full max-[600px]:flex-wrap max-[600px]:[&_button]:flex-1">
+          <div className="ml-auto flex gap-2 max-phone:w-full max-phone:flex-wrap max-phone:[&_button]:flex-1">
             {alive ? (
               <Button
                 variant="danger"
@@ -82,7 +82,7 @@ export function Workspace({ status, children }: { status: InstanceStatus; childr
           ))}
         </nav>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-5 pb-10 min-[861px]:px-6 has-data-fill-height:min-h-0 has-data-fill-height:pb-4">
+      <div className="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-5 pb-10 rail:px-6 has-data-fill-height:min-h-0 has-data-fill-height:pb-4">
         <WorkspaceBanners status={status} commandError={command.error} />
         <WorkspaceStatus value={status}>{children}</WorkspaceStatus>
       </div>

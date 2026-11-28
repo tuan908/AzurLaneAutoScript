@@ -175,7 +175,7 @@ export function Settings() {
   return (
     <>
       {notices}
-      <div className="grid min-w-0 grid-cols-1 items-start gap-4 min-[981px]:grid-cols-[250px_minmax(0,1fr)]">
+      <div className="grid min-w-0 grid-cols-1 items-start gap-4 split:grid-cols-[250px_minmax(0,1fr)]">
         <SettingsNav
           menus={schema.data.menus}
           currentMenuId={currentMenu?.id}

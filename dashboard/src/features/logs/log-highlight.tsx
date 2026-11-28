@@ -5,23 +5,23 @@ import { type Level, parseLogLine } from "./log-format";
 // Apple dark-mode system colors; the console background is dark in both themes.
 const LEVEL: Record<Level, string> = {
   DEBUG: "text-terminal-dim",
-  INFO: "text-[#5ac8fa]",
-  WARNING: "text-[#ffd60a] font-semibold",
-  ERROR: "text-[#ff6961] font-semibold",
-  CRITICAL: "text-[#ff6961] font-bold",
+  INFO: "text-log-info",
+  WARNING: "text-terminal-warn font-semibold",
+  ERROR: "text-terminal-bad font-semibold",
+  CRITICAL: "text-terminal-bad font-bold",
 };
 
 const TOKENS =
   /(<<<.*?>>>)|(`[^`\n]*`)|('[^'\n]*'|"[^"\n]*")|(\[[^\]\n]{1,48}\])|(@ ?[A-Z][A-Z0-9_]{2,})|\b(True|False|None)\b|(-?\b\d+(?:\.\d+)?%?)/g;
 
 const TOKEN_CLASS = [
-  "text-[#da8fff] font-semibold", // <<< SECTION >>>
-  "text-[#30d158]", // `Task`
-  "text-[#ffb07a]", // 'quoted'
-  "text-[#66d4cf]", // [TAG]
-  "text-[#ff9f0a]", // @ BUTTON_NAME
-  "text-[#ff8fb1]", // True / False / None
-  "text-[#c8b3ff]", // numbers
+  "text-log-section font-semibold", // <<< SECTION >>>
+  "text-log-task", // `Task`
+  "text-log-quote", // 'quoted'
+  "text-log-tag", // [TAG]
+  "text-log-button", // @ BUTTON_NAME
+  "text-log-literal", // True / False / None
+  "text-log-number", // numbers
 ];
 
 function message(text: string): ReactNode[] {
@@ -44,10 +44,10 @@ function message(text: string): ReactNode[] {
 
 export function LogText({ text }: { text: string }) {
   const line = parseLogLine(text);
-  if (line.kind === "rule") return <span className="font-semibold text-[#da8fff]">{text}</span>;
+  if (line.kind === "rule") return <span className="font-semibold text-log-section">{text}</span>;
   if (line.kind === "text")
     return line.exception ? (
-      <span className="font-bold text-[#ff6961]">{text}</span>
+      <span className="font-bold text-terminal-bad">{text}</span>
     ) : (
       <>{message(text)}</>
     );
@@ -70,7 +70,7 @@ export function LogText({ text }: { text: string }) {
           <span className={LEVEL[level]}>{level.padEnd(8)}</span>
         </>
       )}
-      <span className="text-[#48484a]"> │ </span>
+      <span className="text-terminal-knob"> │ </span>
       {message(body)}
     </>
   );

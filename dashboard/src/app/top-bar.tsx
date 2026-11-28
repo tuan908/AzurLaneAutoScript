@@ -23,9 +23,9 @@ export function TopBar({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) =
   const lang = useLang();
   const overall = h?.health?.status;
   return (
-    <header className="col-span-full flex min-h-13 flex-wrap items-center gap-4 border-b border-edge bg-panel/75 backdrop-blur-xl backdrop-saturate-150 px-4 py-2.5 max-[600px]:p-3">
+    <header className="col-span-full flex min-h-13 flex-wrap items-center gap-4 border-b border-edge bg-panel/75 backdrop-blur-xl backdrop-saturate-150 px-4 py-2.5 max-phone:p-3">
       <Brand />
-      <div className="flex flex-wrap items-center gap-2 min-[861px]:ml-auto max-[600px]:gap-1.5">
+      <div className="flex flex-wrap items-center gap-2 rail:ml-auto max-phone:gap-1.5">
         <CommandPalette theme={theme} onTheme={onTheme} />
         <Chip
           tone={connection === "open" ? "ok" : connection === "connecting" ? "warn" : "bad"}
@@ -56,13 +56,13 @@ export function TopBar({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) =
         )}
         {h && (
           <>
-            <Chip className="max-[600px]:hidden">
+            <Chip className="max-phone:hidden">
               <span>
                 <strong>{h.instances.running}</strong>/{h.instances.total}
               </span>{" "}
               running
             </Chip>
-            <Chip className="max-[600px]:hidden">
+            <Chip className="max-phone:hidden">
               Up <strong>{formatDuration(h.uptimeSeconds)}</strong>
             </Chip>
           </>

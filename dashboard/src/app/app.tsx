@@ -50,7 +50,7 @@ export function App() {
   }
 
   return (
-    <div className="grid h-auto min-h-full grid-cols-1 grid-rows-[auto_auto_minmax(0,1fr)] min-[861px]:h-full min-[861px]:grid-cols-[272px_minmax(0,1fr)] min-[861px]:grid-rows-[auto_minmax(0,1fr)]">
+    <div className="grid h-auto min-h-full grid-cols-1 grid-rows-[auto_auto_minmax(0,1fr)] rail:h-full rail:grid-cols-[272px_minmax(0,1fr)] rail:grid-rows-[auto_minmax(0,1fr)]">
       <a
         href="#dashboard-content"
         className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-alas-sm focus:bg-panel focus:px-3 focus:py-2 focus:text-ink"
@@ -91,7 +91,7 @@ export function App() {
         ref={mainContent}
         id="dashboard-content"
         tabIndex={-1}
-        className="relative flex min-h-0 min-w-0 flex-col focus-visible:-outline-offset-2 min-[861px]:overflow-y-auto"
+        className="relative flex min-h-0 min-w-0 flex-col focus-visible:-outline-offset-2 rail:overflow-y-auto"
       >
         {ready ? (
           <Outlet />
