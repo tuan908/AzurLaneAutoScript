@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 
-import type { ConfigField, ConfigTask, ConfigValue } from "@/api/client";
+import type { ConfigTask } from "@/api/client";
 import { useNow } from "@/shared/hooks/use-now";
 import { Button } from "@/shared/ui/button";
 import { Icon } from "@/shared/ui/icon";
@@ -9,23 +9,11 @@ import { StatusBadge } from "@/shared/ui/status-badge";
 import { formatAlasTime, relativeTime } from "@/shared/utils/time";
 
 import { tasksQuery } from "../scheduler/queries";
+import { useSettingsEditor } from "./settings-editor";
 import { parseNextRun, schedulerOf } from "./task-state";
 
-export function TaskHeader({
-  instanceId,
-  task,
-  valueOf,
-  edited,
-  disabled,
-  onChange,
-}: {
-  instanceId: string;
-  task: ConfigTask;
-  valueOf: (field: ConfigField) => ConfigValue;
-  edited: (field: ConfigField) => boolean;
-  disabled: boolean;
-  onChange: (field: ConfigField, value: ConfigValue) => void;
-}) {
+export function TaskHeader({ task }: { task: ConfigTask }) {
+  const { instanceId, valueOf, isEdited, disabled, change } = useSettingsEditor();
   const now = useNow(30_000);
   const queue = useQuery(tasksQuery(instanceId));
   const scheduler = schedulerOf(task);
@@ -35,7 +23,7 @@ export function TaskHeader({
   const next = nextRun ? parseNextRun(valueOf(nextRun)) : null;
   const running = queue.data?.running.some((t) => t.command === task.id);
   const pending = queue.data?.pending.some((t) => t.command === task.id);
-  const changed = edited(enable) || (nextRun ? edited(nextRun) : false);
+  const changed = isEdited(enable) || (nextRun ? isEdited(nextRun) : false);
 
   let state: { tone: string; label: string };
   if (running) state = { tone: "ok", label: "Running now" };
@@ -54,7 +42,7 @@ export function TaskHeader({
           id="task-enable"
           disabled={disabled}
           checked={enabled}
-          onCheckedChange={(v) => onChange(enable, v)}
+          onCheckedChange={(v) => change(enable, v)}
         >
           <SwitchThumb />
         </Switch>
@@ -86,8 +74,8 @@ export function TaskHeader({
           disabled={disabled || running === true}
           title="Set the next run to now, then save"
           onClick={() => {
-            if (!enabled) onChange(enable, true);
-            onChange(nextRun, formatAlasTime(Date.now()));
+            if (!enabled) change(enable, true);
+            change(nextRun, formatAlasTime(Date.now()));
           }}
         >
           <Icon name="play" />

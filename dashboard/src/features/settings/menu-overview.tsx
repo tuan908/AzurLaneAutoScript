@@ -2,12 +2,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 
-import type { ConfigField, ConfigSchema, ConfigTask, ConfigValue } from "@/api/client";
+import type { ConfigSchema, ConfigTask } from "@/api/client";
 import { useNow } from "@/shared/hooks/use-now";
 import { relativeTime } from "@/shared/utils/time";
 
 import { tasksQuery } from "../scheduler/queries";
 import { splitHelp } from "./help";
+import { useSettingsEditor } from "./settings-editor";
 import { parseNextRun, schedulerOf } from "./task-state";
 
 type Menu = ConfigSchema["menus"][number];
@@ -28,23 +29,8 @@ export function menuAbout(menu: Menu) {
   return MENU_ABOUT[menu.id] ?? "";
 }
 
-export function MenuOverview({
-  instanceId,
-  menu,
-  valueOf,
-  edited,
-  disabled,
-  onChange,
-  onTask,
-}: {
-  instanceId: string;
-  menu: Menu;
-  valueOf: (field: ConfigField) => ConfigValue;
-  edited: (field: ConfigField) => boolean;
-  disabled: boolean;
-  onChange: (field: ConfigField, value: ConfigValue) => void;
-  onTask: (taskId: string) => void;
-}) {
+export function MenuOverview({ menu }: { menu: Menu }) {
+  const { instanceId } = useSettingsEditor();
   const now = useNow(30_000);
   const queue = useQuery(tasksQuery(instanceId));
   return (
@@ -55,36 +41,14 @@ export function MenuOverview({
           task={task}
           now={now}
           running={queue.data?.running.some((t) => t.command === task.id) ?? false}
-          valueOf={valueOf}
-          edited={edited}
-          disabled={disabled}
-          onChange={onChange}
-          onOpen={() => onTask(task.id)}
         />
       ))}
     </ul>
   );
 }
 
-function TaskRow({
-  task,
-  now,
-  running,
-  valueOf,
-  edited,
-  disabled,
-  onChange,
-  onOpen,
-}: {
-  task: ConfigTask;
-  now: number;
-  running: boolean;
-  valueOf: (field: ConfigField) => ConfigValue;
-  edited: (field: ConfigField) => boolean;
-  disabled: boolean;
-  onChange: (field: ConfigField, value: ConfigValue) => void;
-  onOpen: () => void;
-}) {
+function TaskRow({ task, now, running }: { task: ConfigTask; now: number; running: boolean }) {
+  const { valueOf, isEdited, disabled, change, goTask } = useSettingsEditor();
   const scheduler = schedulerOf(task);
   const enabled = scheduler ? valueOf(scheduler.enable) === true : null;
   const next = scheduler?.nextRun ? parseNextRun(valueOf(scheduler.nextRun)) : null;
@@ -95,14 +59,14 @@ function TaskRow({
   else if (enabled && next !== null)
     status = next <= now ? "Runs as soon as possible" : `Next run ${relativeTime(next, now)}`;
   else if (enabled) status = "On";
-  const changed = scheduler ? edited(scheduler.enable) : false;
+  const changed = scheduler ? isEdited(scheduler.enable) : false;
   return (
     <li
       className={`flex items-center gap-3 border-t border-edge first:border-t-0 ${changed ? "bg-warn-soft/60" : ""}`}
     >
       <SdkButton
         className="flex h-auto min-w-0 flex-1 items-center gap-3 rounded-none border-0 bg-transparent py-3 pl-4.5 text-left whitespace-normal hover:bg-fill"
-        onClick={onOpen}
+        onClick={() => goTask(task.id)}
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="font-semibold text-ink">{task.name}</span>
@@ -123,7 +87,7 @@ function TaskRow({
             aria-label={`Run ${task.name}`}
             disabled={disabled}
             checked={enabled === true}
-            onCheckedChange={(v) => onChange(scheduler.enable, v)}
+            onCheckedChange={(v) => change(scheduler.enable, v)}
           >
             <SwitchThumb />
           </Switch>

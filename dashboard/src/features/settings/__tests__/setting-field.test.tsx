@@ -40,6 +40,7 @@ describe("SettingField", () => {
     const { screen } = await renderField();
     const input = screen.getByRole("textbox", { name: "Serial", exact: true });
     await expect.element(input).toHaveAccessibleDescription("Alas.Emulator.Serial");
+    await expect.element(input).toHaveAttribute("id", "f-Alas.Emulator.Serial");
     // For screen readers only, unless keys are shown
     await expect.element(screen.getByText("Alas.Emulator.Serial")).toHaveClass("sr-only");
   });
@@ -95,6 +96,7 @@ describe("SettingField", () => {
       value: false,
     });
     const toggle = screen.getByRole("switch", { name: "Enable", exact: true });
+    await expect.element(toggle).toHaveAttribute("id", "f-Alas.Optimization.Enable");
     await expect.element(toggle).toHaveAccessibleDescription("Alas.Optimization.Enable");
     await toggle.click();
     expect(onChange.mock.calls).toEqual([[true]]);
@@ -114,7 +116,9 @@ describe("SettingField", () => {
       }),
       value: "auto",
     });
-    await screen.getByRole("combobox", { name: "Screenshot method" }).click();
+    const select = screen.getByRole("combobox", { name: "Screenshot method" });
+    await expect.element(select).toHaveAttribute("id", "f-Alas.Emulator.ScreenshotMethod");
+    await select.click();
     await screen.getByRole("option", { name: "Three" }).click();
     expect(onChange).toHaveBeenCalledWith(3);
   });

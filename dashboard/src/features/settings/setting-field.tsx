@@ -1,34 +1,26 @@
+import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
+import { mergeProps, renderElement, type PartProps } from "@ui-sdk/react/primitive";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { createContext, use, type ReactNode } from "react";
 
 import type { ConfigField, ConfigValue } from "@/api/client";
 import { Button } from "@/shared/ui/button";
-import { cn } from "@/shared/ui/cn";
 import { Select } from "@/shared/ui/select";
 
 import { Highlight } from "./highlight";
 import { SettingHelp } from "./setting-help";
 
-/*
- * A setting row is a compound component: <SettingField.Root> holds the field's state in
- * context and its parts (Label, Path, Control, ...) read it, so a caller composes a row
- * from the parts it needs instead of switching them on with boolean props. <SettingField>
- * is the standard row composed from them.
- */
-
-type Tone = "idle" | "edited" | "error";
+// A setting row in ui-sdk's shape: a root and its parts. ui-sdk's Field wires the label,
+// description and error to the control; this context adds the setting's value and change.
 
 type SettingFieldState = {
   field: ConfigField;
   value: ConfigValue;
   disabled: boolean;
-  /** Search text to mark in the label and path */
   highlight: string;
-  error: string | undefined;
   onChange: (v: ConfigValue) => void;
-  ids: { control: string; path: string; error: string };
 };
 
 const SettingFieldContext = createContext<SettingFieldState | null>(null);
@@ -39,52 +31,54 @@ function useSettingField() {
   return state;
 }
 
-const TONE_CLASS: Record<Tone, string> = {
-  idle: "",
-  edited: "bg-warn-soft/70 shadow-[inset_3px_0_0_var(--warn)]",
-  error: "bg-bad-soft/70 shadow-[inset_3px_0_0_var(--bad)]",
-};
+// The control's id holds the config path, so a page or a test can find a setting by it
+const controlId = (field: ConfigField) => `f-${field.path}`;
 
-type RootProps = Omit<SettingFieldState, "ids" | "highlight" | "error"> & {
+type RootProps = Omit<SettingFieldState, "highlight"> & {
   highlight?: string;
-  error?: string | undefined;
-  tone?: Tone;
+  invalid?: boolean;
+  edited?: boolean;
   children: ReactNode;
 };
 
-function Root({ tone = "idle", children, highlight = "", error, ...state }: RootProps) {
-  const id = `f-${state.field.path}`;
-  const ids = { control: id, path: `${id}-path`, error: `${id}-error` };
+function Root({ invalid, edited, children, highlight = "", ...state }: RootProps) {
   return (
-    <SettingFieldContext value={{ ...state, highlight, error, ids }}>
-      <div
-        className={cn(
-          "-mx-2 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-alas-sm border-t border-edge px-2 py-3 split:grid-cols-[minmax(0,1fr)_minmax(16rem,40%)]",
-          TONE_CLASS[tone],
-        )}
+    <SettingFieldContext value={{ ...state, highlight }}>
+      <Field
+        disabled={state.disabled}
+        {...(invalid ? { invalid: true } : {})}
+        data-edited={edited || undefined}
+        className="-mx-2 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-alas-sm border-t border-edge px-2 py-3 split:grid-cols-[minmax(0,1fr)_minmax(16rem,40%)] data-edited:not-data-invalid:bg-warn-soft/70 data-edited:not-data-invalid:shadow-[inset_3px_0_0_var(--warn)] data-invalid:bg-bad-soft/70 data-invalid:shadow-[inset_3px_0_0_var(--bad)]"
       >
         {children}
-      </div>
+      </Field>
     </SettingFieldContext>
   );
 }
 
-/** The left column: the label line on top, the config path below it */
-function Heading({ children }: { children: ReactNode }) {
-  return <div className="flex flex-col gap-0.5 text-body font-semibold">{children}</div>;
+function Heading({ render, ...props }: PartProps<"div">) {
+  return renderElement(
+    "div",
+    mergeProps({ className: "flex flex-col gap-0.5 text-body font-semibold" }, props),
+    render,
+  );
 }
 
-/** Only the label text goes in <label>: siblings in this line (badge, Reset) stay out of the name */
-function LabelLine({ children }: { children: ReactNode }) {
-  return <span className="inline-flex flex-wrap items-center gap-x-2">{children}</span>;
+// The badge and Reset sit beside the <label>, not in it, so they stay out of the name
+function LabelLine({ render, ...props }: PartProps<"span">) {
+  return renderElement(
+    "span",
+    mergeProps({ className: "inline-flex flex-wrap items-center gap-x-2" }, props),
+    render,
+  );
 }
 
 function Label({ title }: { title?: string | undefined }) {
-  const { field, highlight, ids } = useSettingField();
+  const { field, highlight } = useSettingField();
   return (
-    <label htmlFor={ids.control} title={title}>
+    <FieldLabel className="text-body font-semibold text-ink" title={title}>
       <Highlight text={field.label} query={highlight} />
-    </label>
+    </FieldLabel>
   );
 }
 
@@ -107,7 +101,6 @@ function ChangedBadge() {
   );
 }
 
-/** Puts the default back; absent while the field is disabled */
 function Reset() {
   const { field, disabled, onChange } = useSettingField();
   if (disabled) return null;
@@ -126,30 +119,27 @@ function Reset() {
   );
 }
 
-/** The config path. It always describes the control; `visible` shows it to sighted users too. */
+// The config path always describes the control; `visible` shows it to sighted users too
 function Path({ visible }: { visible: boolean }) {
-  const { field, highlight, ids } = useSettingField();
+  const { field, highlight } = useSettingField();
   return (
-    <span
-      id={ids.path}
+    <FieldDescription
       className={
         visible
-          ? "wrap-anywhere font-code text-micro leading-[1.4] font-normal text-subtle"
+          ? "m-0 wrap-anywhere font-code text-micro leading-[1.4] font-normal text-subtle"
           : "sr-only"
       }
     >
       <Highlight text={field.path} query={highlight} />
-    </span>
+    </FieldDescription>
   );
 }
 
-function ErrorMessage() {
-  const { error, ids } = useSettingField();
-  if (!error) return null;
+function ErrorMessage({ children }: { children: ReactNode }) {
   return (
-    <div id={ids.error} className="col-span-full text-xs text-bad">
-      {error}
-    </div>
+    <FieldError match className="col-span-full text-xs text-bad">
+      {children}
+    </FieldError>
   );
 }
 
@@ -159,33 +149,19 @@ function Help() {
   return <SettingHelp className="col-span-full" text={field.help} about={field.label} />;
 }
 
-// --- Controls: one explicit component per field type, picked from a table ---
-
-/** The label names the control; its config path and any error describe it */
-function useControlProps() {
-  const { disabled, error, ids } = useSettingField();
-  return {
-    id: ids.control,
-    disabled,
-    "aria-invalid": error ? (true as const) : undefined,
-    "aria-describedby": error ? `${ids.path} ${ids.error}` : ids.path,
-  };
-}
-
 const asText = (v: ConfigValue) => (v === null ? "" : String(v));
 
-/** "2020-01-01 00:00:00" -> datetime-local "2020-01-01T00:00:00" */
+// "2020-01-01 00:00:00" -> datetime-local "2020-01-01T00:00:00"
 const toLocalInput = (v: ConfigValue) =>
   typeof v === "string" ? v.replace(" ", "T").slice(0, 19) : "";
 
-// Handlers pass on the value only, not ui-sdk's change details.
+// Handlers pass on the value only, not ui-sdk's change details
 
 function SwitchControl() {
   const { field, value, onChange } = useSettingField();
   return (
     <Switch
-      {...useControlProps()}
-      aria-label={field.label}
+      id={controlId(field)}
       checked={value === true}
       onCheckedChange={(checked) => onChange(checked)}
     >
@@ -199,15 +175,14 @@ function SelectControl() {
   const options = field.options ?? [];
   const current = String(value);
   const known = options.some((o) => String(o.value) === current);
-  // A value the schema doesn't list stays pickable, so the select can show it
+  // A value the schema doesn't list stays in the list, so the select can show it
   const items = [
     ...(known ? [] : [{ value: current, label: current }]),
     ...options.map((o) => ({ value: String(o.value), label: o.label })),
   ];
   return (
     <Select
-      {...useControlProps()}
-      label={field.label}
+      id={controlId(field)}
       items={items}
       value={current}
       onValueChange={(next) => {
@@ -219,10 +194,10 @@ function SelectControl() {
 }
 
 function DateTimeControl() {
-  const { value, onChange } = useSettingField();
+  const { field, value, onChange } = useSettingField();
   return (
     <Input
-      {...useControlProps()}
+      id={controlId(field)}
       type="datetime-local"
       step={1}
       value={toLocalInput(value)}
@@ -232,10 +207,10 @@ function DateTimeControl() {
 }
 
 function TextareaControl() {
-  const { value, onChange } = useSettingField();
+  const { field, value, onChange } = useSettingField();
   return (
     <Textarea
-      {...useControlProps()}
+      id={controlId(field)}
       rows={4}
       value={asText(value)}
       onValueChange={(next) => onChange(next)}
@@ -244,10 +219,10 @@ function TextareaControl() {
 }
 
 function TextControl() {
-  const { value, onChange } = useSettingField();
+  const { field, value, onChange } = useSettingField();
   return (
     <Input
-      {...useControlProps()}
+      id={controlId(field)}
       type="text"
       value={asText(value)}
       onValueChange={(next) => onChange(next)}
@@ -264,7 +239,7 @@ function ReadOnlyValue() {
   );
 }
 
-/** Field types without an entry here edit as a line of text */
+// Field types without an entry edit as a line of text
 const CONTROLS: Partial<Record<ConfigField["type"], () => ReactNode>> = {
   checkbox: SwitchControl,
   select: SelectControl,
@@ -272,7 +247,6 @@ const CONTROLS: Partial<Record<ConfigField["type"], () => ReactNode>> = {
   textarea: TextareaControl,
 };
 
-/** The right column: the editor for the field's type, or its value as text when read-only */
 function Control() {
   const { field } = useSettingField();
   const Editor = field.readOnly ? ReadOnlyValue : (CONTROLS[field.type] ?? TextControl);
@@ -283,14 +257,12 @@ function Control() {
   );
 }
 
-// --- The standard row ---
-
 type SettingFieldProps = {
   field: ConfigField;
   value: ConfigValue;
-  /** Edited in this draft, not yet saved */
+  // Edited in this draft, not yet saved
   edited: boolean;
-  /** Differs from the default */
+  // Differs from the default
   changed: boolean;
   showKey: boolean;
   highlight?: string;
@@ -299,18 +271,11 @@ type SettingFieldProps = {
   onChange: (v: ConfigValue) => void;
 };
 
-function toneOf({ error, edited }: Pick<SettingFieldProps, "error" | "edited">): Tone {
-  if (error) return "error";
-  if (edited) return "edited";
-  return "idle";
-}
-
-export function SettingField({ edited, changed, showKey, ...state }: SettingFieldProps) {
+export function SettingField({ edited, changed, showKey, error, ...state }: SettingFieldProps) {
   return (
-    <Root {...state} tone={toneOf({ error: state.error, edited })}>
+    <Root {...state} invalid={!!error} edited={edited}>
       <Heading>
         <LabelLine>
-          {/* With the path hidden, hovering the label shows it */}
           <Label title={showKey ? undefined : state.field.path} />
           {changed && (
             <>
@@ -322,7 +287,7 @@ export function SettingField({ edited, changed, showKey, ...state }: SettingFiel
         <Path visible={showKey} />
       </Heading>
       <Control />
-      <ErrorMessage />
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <Help />
     </Root>
   );
