@@ -24,6 +24,7 @@ import (
 	"alasd/internal/timeutil"
 )
 
+// Bounds of the log tail kept per instance.
 const (
 	LogTailLines   = 2000
 	LogLineMaxSize = 16 * 1024
@@ -40,6 +41,26 @@ const (
 	// Line on stdin that asks for a graceful stop
 	StopCommand = "stop"
 )
+
+// State of a worker as the API reports it (InstanceStatus.state in openapi.json).
+type State string
+
+// The worker states.
+const (
+	StateStopped  State = "stopped"
+	StateStarting State = "starting"
+	StateRunning  State = "running"
+	StateStopping State = "stopping"
+	StateFailed   State = "failed"
+)
+
+// AllStates in the order of the contract; contract_test.go compares them with openapi.json.
+var AllStates = []State{StateStopped, StateStarting, StateRunning, StateStopping, StateFailed}
+
+// Active reports whether a worker process exists, or is being started or stopped.
+func (s State) Active() bool {
+	return s == StateStarting || s == StateRunning || s == StateStopping
+}
 
 const ownedElsewhere = "Worker is owned by an earlier ALAS server or another launcher"
 
@@ -75,7 +96,7 @@ type LogChunk struct {
 // Status is the API view of an instance (InstanceStatus in openapi.json, without health).
 type Status struct {
 	ID             string  `json:"id"`
-	State          string  `json:"state"`
+	State          State   `json:"state"`
 	ProcessID      *int    `json:"processId"`
 	StartedAt      *string `json:"startedAt"`
 	StoppedAt      *string `json:"stoppedAt"`
@@ -113,7 +134,7 @@ type Manager struct {
 
 	mu             sync.Mutex
 	run            *run
-	transition     string
+	transition     State // StateStarting or StateStopping while one is under way, else ""
 	stopRequested  bool
 	exitObserved   bool
 	revision       int
@@ -129,6 +150,7 @@ type Manager struct {
 	taskFailures   int
 }
 
+// NewManager of instance id, with the defaults of cfg filled in.
 func NewManager(id string, cfg Config) *Manager {
 	if cfg.GracefulStop == 0 {
 		cfg.GracefulStop = 3 * time.Second
@@ -193,7 +215,7 @@ func (m *Manager) start(fn string) (bool, error) {
 	}
 
 	m.mu.Lock()
-	m.transition = "starting"
+	m.transition = StateStarting
 	m.mu.Unlock()
 	defer func() {
 		m.mu.Lock()
@@ -249,13 +271,17 @@ func (m *Manager) start(fn string) (bool, error) {
 	m.mu.Unlock()
 
 	outDone := make(chan struct{})
+	// Each reader closes its pipe at EOF; the exit watcher closes it earlier on a timeout
+	// (a second Close only returns an error).
 	go func() {
 		defer close(outDone)
+		defer outR.Close()
 		m.readProtocol(r, outR)
 	}()
 	errDone := make(chan struct{})
 	go func() {
 		defer close(errDone)
+		defer errR.Close()
 		m.readStderr(r, errR)
 	}()
 	go func() {
@@ -268,6 +294,8 @@ func (m *Manager) start(fn string) (bool, error) {
 		r.exitCode = code
 		m.mu.Unlock()
 		close(r.exited)
+		// Nobody reads it any more. stop() may close it too: StdinPipe closes only once.
+		_ = stdin.Close()
 		// Give the readers the rest of the log, then unblock them
 		select {
 		case <-outDone:
@@ -384,7 +412,7 @@ func (m *Manager) stop() bool {
 	r := m.run
 	wasAlive := m.aliveLocked()
 	if wasAlive {
-		m.transition = "stopping"
+		m.transition = StateStopping
 		m.stopRequested = true
 		m.revision++
 	} else if r != nil && !m.stopRequested {
@@ -417,8 +445,8 @@ func (m *Manager) stop() bool {
 			m.appendLocked(fmt.Sprintf("[%s] exited. Reason: Manual stop", m.ID))
 		}
 		m.mu.Unlock()
+		log.Printf("[%s] exited", m.ID)
 	}
-	log.Printf("[%s] exited", m.ID)
 	return !m.Alive() && !HeldElsewhere(m.lockPath)
 }
 
@@ -536,22 +564,22 @@ func (m *Manager) Status() Status {
 	case transition != "":
 		s.State = transition
 	case alive || unmanaged:
-		s.State = "running"
+		s.State = StateRunning
 		if unmanaged {
 			msg := ownedElsewhere
 			s.LastError = &msg
 		}
 	case r == nil || m.stopRequested:
-		s.State = "stopped"
+		s.State = StateStopped
 	case exitCode != nil && *exitCode != 0:
-		s.State = "failed"
+		s.State = StateFailed
 		msg := fmt.Sprintf("Worker exited with code %d", *exitCode)
 		if *exitCode == AlreadyRunningExitCode {
 			msg = ownedElsewhere
 		}
 		s.LastError = &msg
 	default:
-		s.State = "stopped"
+		s.State = StateStopped
 	}
 	return s
 }
@@ -582,6 +610,7 @@ type Registry struct {
 	managers map[string]*Manager
 }
 
+// NewRegistry whose managers start workers with cfg.
 func NewRegistry(cfg Config) *Registry {
 	return &Registry{cfg: cfg, managers: map[string]*Manager{}}
 }

@@ -3,17 +3,18 @@
 package instances
 
 import (
+	"cmp"
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
+	"slices"
 	"strings"
 
 	"alasd/internal/sidecar"
 	"alasd/internal/worker"
 )
 
-// UnknownInstance: no profile with that name.
+// UnknownInstance is the error for a name that has no profile.
 type UnknownInstance struct{ ID string }
 
 func (e UnknownInstance) Error() string { return fmt.Sprintf("No instance named %q", e.ID) }
@@ -43,6 +44,7 @@ type Tasks struct {
 	Waiting []Task `json:"waiting"`
 }
 
+// Service is the instances of one ALAS folder: its profiles and their workers.
 type Service struct {
 	Root    string
 	Workers *worker.Registry
@@ -72,9 +74,10 @@ func (s *Service) List() []Instance {
 			mods = append(mods, Instance{ID: configName, Func: mod})
 		}
 	}
-	sort.Slice(alas, func(i, j int) bool { return alas[i].ID < alas[j].ID })
-	sort.Slice(mods, func(i, j int) bool { return mods[i].ID < mods[j].ID })
-	out := append(alas, mods...)
+	byID := func(a, b Instance) int { return cmp.Compare(a.ID, b.ID) }
+	slices.SortFunc(alas, byID)
+	slices.SortFunc(mods, byID)
+	out := slices.Concat(alas, mods)
 	if len(out) == 0 {
 		out = []Instance{{ID: "alas", Func: "alas"}}
 	}
@@ -123,6 +126,7 @@ func (s *Service) Statuses() []Status {
 	return out
 }
 
+// Get the status of an instance.
 func (s *Service) Get(id string) (Status, error) {
 	if err := s.Require(id); err != nil {
 		return Status{}, err
@@ -130,6 +134,7 @@ func (s *Service) Get(id string) (Status, error) {
 	return s.status(s.Workers.Get(id)), nil
 }
 
+// Start the worker of an instance unless it runs.
 func (s *Service) Start(id string) (Status, error) {
 	inst, err := s.find(id)
 	if err != nil {
@@ -142,6 +147,7 @@ func (s *Service) Start(id string) (Status, error) {
 	return s.status(m), nil
 }
 
+// Stop the worker of an instance, killing it if it does not stop by itself.
 func (s *Service) Stop(id string) (Status, error) {
 	if err := s.Require(id); err != nil {
 		return Status{}, err
@@ -151,6 +157,7 @@ func (s *Service) Stop(id string) (Status, error) {
 	return s.status(m), nil
 }
 
+// Restart the worker of an instance.
 func (s *Service) Restart(id string) (Status, error) {
 	inst, err := s.find(id)
 	if err != nil {
@@ -163,15 +170,16 @@ func (s *Service) Restart(id string) (Status, error) {
 	return s.status(m), nil
 }
 
-// Recover restarts (reason "stalled") or starts the worker if its status is still expected.
-func (s *Service) Recover(expected worker.Status, reason string) (*worker.Status, error) {
+// Recover restarts (restart) or starts the worker if its status is still expected.
+func (s *Service) Recover(expected worker.Status, restart bool) (*worker.Status, error) {
 	inst, err := s.find(expected.ID)
 	if err != nil {
 		return nil, err
 	}
-	return s.Workers.Get(expected.ID).Recover(expected, reason == "stalled", inst.Func)
+	return s.Workers.Get(expected.ID).Recover(expected, restart, inst.Func)
 }
 
+// Logs of an instance after seq after, the newest limit lines.
 func (s *Service) Logs(id string, after int64, limit int) (worker.LogChunk, error) {
 	if err := s.Require(id); err != nil {
 		return worker.LogChunk{}, err

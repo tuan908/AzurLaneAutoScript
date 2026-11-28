@@ -15,9 +15,9 @@ import (
 type fakeService struct {
 	status    worker.Status
 	logs      []worker.LogLine
-	recovered []string
+	recovered []string // "restart" or "start" per recovery
 	// state after a recovery
-	after string
+	after worker.State
 }
 
 func (f *fakeService) Statuses() []instances.Status {
@@ -34,8 +34,12 @@ func (f *fakeService) Logs(id string, after int64, limit int) (worker.LogChunk, 
 	return worker.LogChunk{Lines: out}, nil
 }
 
-func (f *fakeService) Recover(expected worker.Status, reason string) (*worker.Status, error) {
-	f.recovered = append(f.recovered, reason)
+func (f *fakeService) Recover(expected worker.Status, restart bool) (*worker.Status, error) {
+	kind := "start"
+	if restart {
+		kind = "restart"
+	}
+	f.recovered = append(f.recovered, kind)
 	f.status.State = f.after
 	f.status.Revision++
 	now := timeutil.ISO(time.Now())
@@ -71,7 +75,7 @@ func TestClassification(t *testing.T) {
 	m, svc, _ := setup(t, worker.Status{ID: "alas", State: "running"})
 	cases := []struct {
 		status worker.Status
-		want   string
+		want   State
 	}{
 		{worker.Status{ID: "alas", State: "stopped"}, "stopped"},
 		{worker.Status{ID: "alas", State: "starting"}, "ok"},
@@ -127,7 +131,7 @@ func TestCrashRestartWithBackoffAndGiveUp(t *testing.T) {
 	}
 	c.advance(31 * time.Second)
 	m.Tick()
-	if len(svc.recovered) != 1 || m.RestartCount != 1 {
+	if len(svc.recovered) != 1 || m.Restarts() != 1 {
 		t.Fatalf("not restarted after the backoff: %v", svc.recovered)
 	}
 	// It crashes again: the next delay is 120s
@@ -205,7 +209,7 @@ func TestStallRestartOnlyWhenEnabled(t *testing.T) {
 	m.Tick()
 	c.advance(31 * time.Second)
 	m.Tick()
-	if len(svc.recovered) != 1 || svc.recovered[0] != "stalled" {
+	if len(svc.recovered) != 1 || svc.recovered[0] != "restart" {
 		t.Fatalf("recovered %v", svc.recovered)
 	}
 }
@@ -234,7 +238,7 @@ func TestLoginFailureWakesHourlyThenGivesUp(t *testing.T) {
 		t.Fatal("not woken after an hour")
 	}
 	// It keeps failing to log in for a day
-	for i := 0; i < 30; i++ {
+	for range 30 {
 		retry()
 		m.Tick()
 		c.advance(61 * time.Minute)
@@ -301,5 +305,30 @@ func TestBackgroundLoopStops(t *testing.T) {
 	m.Stop()
 	if m.InstanceHealth("alas") == nil {
 		t.Fatal("loop never ticked")
+	}
+}
+
+// The API reads the restart count while the monitor goroutine recovers workers.
+func TestRestartsCanBeReadDuringTicks(t *testing.T) {
+	m, svc, c := setup(t, crashed())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		for range 20 {
+			svc.status = crashed()
+			c.advance(10 * time.Minute)
+			m.Tick()
+		}
+	}()
+	for {
+		select {
+		case <-done:
+			if m.Restarts() == 0 {
+				t.Fatal("no restart was counted")
+			}
+			return
+		default:
+			_ = m.Restarts()
+		}
 	}
 }

@@ -31,7 +31,7 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
-	w.WriteHeader(200)
+	w.WriteHeader(http.StatusOK)
 
 	send := func(chunk string) bool {
 		_ = rc.SetWriteDeadline(time.Now().Add(eventsSendLimit))
@@ -127,7 +127,7 @@ func statusKey(s instances.Status) string {
 		h = v
 	}
 	stalledDetail := ""
-	if h.State == "stalled" {
+	if h.State == health.StateStalled {
 		stalledDetail = h.Detail
 	}
 	task := ""

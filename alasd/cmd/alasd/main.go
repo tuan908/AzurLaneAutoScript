@@ -48,6 +48,13 @@ func defaultPython(root string) string {
 
 func main() {
 	log.SetFlags(log.LstdFlags)
+	if err := run(); err != nil {
+		log.Fatal(err)
+	}
+}
+
+// run the server until a signal or a server error; deferred cleanups run on every return.
+func run() error {
 	port := flag.Int("p", 22267, "port")
 	flag.IntVar(port, "port", 22267, "port")
 	host := flag.String("host", "127.0.0.1", "address to listen on")
@@ -64,17 +71,17 @@ func main() {
 
 	absRoot, err := filepath.Abs(*root)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	if _, err := os.Stat(filepath.Join(absRoot, "module", "control", "worker.py")); err != nil {
-		log.Fatalf("%s is not an ALAS folder (module/control/worker.py is missing)", absRoot)
+		return fmt.Errorf("%s is not an ALAS folder (module/control/worker.py is missing)", absRoot)
 	}
 	py := *python
 	if py == "" {
 		py = defaultPython(absRoot)
 	}
 	if _, err := os.Stat(py); err != nil {
-		log.Fatalf("Python not found at %s; run `uv sync` in %s or pass --python", py, absRoot)
+		return fmt.Errorf("python not found at %s; run `uv sync` in %s or pass --python", py, absRoot)
 	}
 
 	config := &sidecar.Client{Root: absRoot, Command: []string{py, "-m", "module.control.sidecar"}}
@@ -115,9 +122,14 @@ func main() {
 	addr := net.JoinHostPort(*host, strconv.Itoa(*port))
 	listener, err := net.Listen("tcp", addr)
 	if err != nil {
-		log.Fatalf("Cannot listen on %s: %v", addr, err)
+		return fmt.Errorf("cannot listen on %s: %w", addr, err)
 	}
-	httpServer := &http.Server{Handler: server.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	httpServer := &http.Server{
+		Handler:           server.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+		// Idle keep-alive connections are closed; event streams are not idle
+		IdleTimeout: 2 * time.Minute,
+	}
 	log.Printf("ALAS control server on http://%s/dashboard/ (root %s, python %s, password %t)",
 		addr, absRoot, py, password != "")
 
@@ -127,11 +139,11 @@ func main() {
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- httpServer.Serve(listener) }()
 
-	signals := make(chan os.Signal, 1)
-	signal.Notify(signals, os.Interrupt, syscall.SIGTERM)
+	ctx, stopSignals := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stopSignals()
 	select {
-	case sig := <-signals:
-		log.Printf("Received %s, shutting down", sig)
+	case <-ctx.Done():
+		log.Printf("Shutting down: %v", context.Cause(ctx))
 	case err := <-serveErr:
 		if !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("Server stopped: %v", err)
@@ -141,19 +153,16 @@ func main() {
 	// Event streams end first, then recovery stops before the workers, so a shutdown is never "recovered"
 	shuttingDown.Store(true)
 	monitor.Stop()
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	_ = httpServer.Shutdown(ctx)
+	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	_ = httpServer.Shutdown(shutdown)
 	cancel()
 	var wg sync.WaitGroup
 	for _, m := range registry.All() {
-		wg.Add(1)
-		go func(m *worker.Manager) {
-			defer wg.Done()
-			m.Stop()
-		}(m)
+		wg.Go(func() { m.Stop() })
 	}
 	wg.Wait()
 	log.Printf("ALAS control server stopped")
+	return nil
 }
 
 // startInstances started at launch: --run, Run in deploy.yaml, and config/reloadalas left by an update.

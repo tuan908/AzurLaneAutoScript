@@ -36,6 +36,7 @@ browser ── HTTP + SSE ──▶ alasd (Go)                       one per ALA
 |---|---|---|
 | HTTP API and event payloads | `dashboard/openapi.json` | Go `contract_test.go`, `TestRoutesMatchOpenAPI`; dashboard `schemas.test.ts` (ADR 0002) |
 | Recovery policy limits | `openapi.json` `minimum`/`maximum` | Go `health/contract_test.go`, dashboard `schemas.test.ts` |
+| Instance and health states, check statuses | `openapi.json` enums | Go `worker.AllStates`, `health.AllStates`, `health.AllCheckStatuses` in `api/states_contract_test.go` |
 | Worker protocol: exit codes, lock folder, `log` key, `stop` command, takeover log line | `module/exception.py`, `module/control/worker.py` | Go `worker/protocol_test.go`, `health/contract_test.go` |
 | Sidecar methods | `module/control/sidecar.py` | Go `sidecar_test.go` (both directions) |
 | Instance listing rule | upstream `alas_instance()` | `tests/control/fixtures/instance_listing.json`, Go and Python tests |

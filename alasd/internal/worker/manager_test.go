@@ -141,8 +141,9 @@ func TestDeafWorkerIsKilled(t *testing.T) {
 
 func TestExitCodes(t *testing.T) {
 	cases := []struct {
-		mode, state string
-		legacy      int
+		mode   string
+		state  State
+		legacy int
 	}{
 		{"exit=0", "stopped", 3},
 		{"exit=1", "failed", 3},
@@ -187,7 +188,7 @@ func TestRestartNeverRunsTwoWorkers(t *testing.T) {
 	waitFor(t, "ready", func() bool { return m.Status().CurrentTask != nil })
 	first := *m.Status().ProcessID
 	var wg sync.WaitGroup
-	for i := 0; i < 4; i++ {
+	for range 4 {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
@@ -218,7 +219,7 @@ func TestRecoverOnlyWhenUnchanged(t *testing.T) {
 func TestLogTailBoundsAndPaging(t *testing.T) {
 	m := NewManager("alas", Config{Root: t.TempDir()})
 	m.mu.Lock()
-	for i := 0; i < LogTailLines+10; i++ {
+	for i := range LogTailLines + 10 {
 		m.appendLocked(fmt.Sprintf("line %d", i))
 	}
 	m.appendLocked(strings.Repeat("é", LogLineMaxSize))
@@ -266,4 +267,33 @@ func TestLockHeldElsewhere(t *testing.T) {
 		t.Fatal("started while another process owns the instance")
 	}
 	unlock(f)
+}
+
+// A worker that exits by itself must not leave its stdin pipe open in alasd.
+func TestExitedWorkersLeakNoFiles(t *testing.T) {
+	if _, err := os.Stat("/proc/self/fd"); err != nil {
+		t.Skip("needs /proc/self/fd")
+	}
+	openFiles := func() int {
+		entries, err := os.ReadDir("/proc/self/fd")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(entries)
+	}
+	m := newTestManager(t, "exit=1")
+	run := func() {
+		if _, err := m.Start("alas"); err != nil {
+			t.Fatal(err)
+		}
+		waitFor(t, "exit", func() bool { s := m.Status(); return s.State == "failed" && !s.LogDraining })
+	}
+	run() // the first run may open files that stay, like the lock directory
+	before := openFiles()
+	for range 5 {
+		run()
+	}
+	if after := openFiles(); after > before {
+		t.Fatalf("%d files open after 5 runs, %d before", after, before)
+	}
 }

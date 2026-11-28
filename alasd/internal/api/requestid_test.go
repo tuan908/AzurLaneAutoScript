@@ -39,9 +39,9 @@ func requestIDServer() http.Handler {
 		return 200, map[string]any{}, nil
 	}))
 	mux.HandleFunc("GET "+Prefix+"/stream", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(200)
+		w.WriteHeader(http.StatusOK)
 		if err := http.NewResponseController(w).Flush(); err != nil {
-			http.Error(w, err.Error(), 500)
+			http.Error(w, err.Error(), http.StatusInternalServerError)
 		}
 	})
 	mux.HandleFunc("GET /dashboard/missing", http.NotFound)
@@ -121,8 +121,8 @@ func TestStreamsStillFlush(t *testing.T) {
 }
 
 func TestSlowReadsAreLogged(t *testing.T) {
-	get := httptest.NewRequest("GET", Prefix+"/instances", nil)
-	events := httptest.NewRequest("GET", Prefix+"/events", nil)
+	get := httptest.NewRequest(http.MethodGet, Prefix+"/instances", nil)
+	events := httptest.NewRequest(http.MethodGet, Prefix+"/events", nil)
 	cases := []struct {
 		req     *http.Request
 		elapsed time.Duration

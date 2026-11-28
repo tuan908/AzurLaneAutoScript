@@ -1,0 +1,48 @@
+# golangci-lint v2 (dev_tools/check.sh runs the pinned version).
+version: "2"
+
+linters:
+  # standard: errcheck, govet, ineffassign, staticcheck, unused
+  default: standard
+  enable:
+    - bodyclose # HTTP response bodies are closed
+    - copyloopvar # no loop-variable copies left from before Go 1.22
+    - errorlint # errors are compared with errors.Is/As, wrapped with %w
+    - gocritic # common style and correctness slips
+    - intrange # for range n where it reads better
+    - misspell
+    - nilerr # no nil returned right after an error was found
+    - nolintlint # every //nolint names its linter and says why
+    - revive # the Go style guide: names, doc comments, error strings
+    - unconvert # no needless conversions
+    - usestdlibvars # http.MethodGet, http.StatusOK… instead of literals
+  settings:
+    nolintlint:
+      require-explanation: true
+      require-specific: true
+    errcheck:
+      exclude-functions:
+        # Best-effort writes of a response or a log line: the client may be gone
+        - (net/http.ResponseWriter).Write
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: error-strings
+        - name: error-naming
+        - name: receiver-naming
+        - name: var-naming
+        - name: indent-error-flow
+        - name: unused-parameter
+          disabled: true
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      # Tests may ignore errors of setup steps and fake processes
+      - path: _test\.go
+        linters: [errcheck]
+
+formatters:
+  enable:
+    - gofmt

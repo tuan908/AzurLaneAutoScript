@@ -35,6 +35,7 @@ type Policy struct {
 	Instances          map[string]Override `json:"instances" yaml:"instances"`
 }
 
+// DefaultPolicy applies when config/control.yaml is missing or unreadable.
 func DefaultPolicy() Policy {
 	return Policy{MaxRestartsPerHour: 3, BackoffSeconds: []int{30, 120, 300}, Instances: map[string]Override{}}
 }
@@ -57,12 +58,14 @@ func (p Policy) clone() Policy {
 	return out
 }
 
+// PolicyStore reads the policy from Path on first use and writes every update back.
 type PolicyStore struct {
 	Path   string
 	mu     sync.Mutex
 	policy *Policy
 }
 
+// NewPolicyStore of the ALAS folder root.
 func NewPolicyStore(root string) *PolicyStore {
 	return &PolicyStore{Path: filepath.Join(root, PolicyFile)}
 }
@@ -121,7 +124,7 @@ func (s *PolicyStore) Instance(id string) InstancePolicy {
 	return merged
 }
 
-// ValidationError: invalid policy change, nothing was changed.
+// ValidationError is an invalid policy change; nothing was changed.
 type ValidationError string
 
 func (e ValidationError) Error() string { return string(e) }

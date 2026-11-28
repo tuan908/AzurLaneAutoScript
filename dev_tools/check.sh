@@ -16,7 +16,7 @@ step() { printf '\n== %s\n' "$*"; }
 for group in "${groups[@]}"; do
     case "$group" in
     go)
-        step "alasd: gofmt, vet (Linux and Windows), tests with the race detector"
+        step "alasd: gofmt, vet and golangci-lint (Linux and Windows), tests with the race detector"
         (
             cd alasd
             unformatted=$(gofmt -l .)
@@ -26,6 +26,14 @@ for group in "${groups[@]}"; do
             fi
             go vet ./...
             GOOS=windows go vet ./...
+            # Rules in alasd/.golangci.yml; the version is pinned here, like ruff's. Built for
+            # this machine once, then pointed at each target (GOOS=windows go run would build
+            # a Windows binary of the linter itself).
+            lint_bin="${XDG_CACHE_HOME:-$HOME/.cache}/alas-tools/golangci-lint-v2.15.0"
+            [[ -x "$lint_bin/golangci-lint" ]] ||
+                GOBIN="$lint_bin" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0
+            "$lint_bin/golangci-lint" run ./...
+            GOOS=windows "$lint_bin/golangci-lint" run ./...
             go test -race -count=1 ./...
         )
         ;;

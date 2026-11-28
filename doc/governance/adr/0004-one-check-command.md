@@ -7,7 +7,8 @@ Status: accepted, 2026-11-28
 `dev_tools/check.sh` is the only entry point for verification, locally and in CI
 (`.github/workflows/check.yml`, on this fork's own branches). It runs:
 
-- `alasd`: `gofmt` (fails on unformatted files), `go vet` for Linux and Windows, all tests
+- `alasd`: `gofmt` (fails on unformatted files), `go vet` and `golangci-lint` (rules in
+  `alasd/.golangci.yml`, version pinned in the script) for Linux and Windows, all tests
   with the race detector. The tests include the API contract (ADR 0002), the Python/Go
   protocol and the package rules (ADR 0003).
 - Python: `ruff` on the owned paths listed in `pyproject.toml` (upstream code is excluded,

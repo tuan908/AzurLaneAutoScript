@@ -1,13 +1,56 @@
 package sidecar
 
 import (
+	"bufio"
+	"errors"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"strings"
 	"testing"
+	"time"
 )
+
+// The test binary doubles as a sidecar: FAKE_SIDECAR=spam answers every request with an
+// endless stream of lines for other requests.
+func TestMain(m *testing.M) {
+	if os.Getenv("FAKE_SIDECAR") == "spam" {
+		in := bufio.NewScanner(os.Stdin)
+		in.Scan()
+		for {
+			fmt.Println(`{"id": -1, "result": null}`)
+		}
+	}
+	os.Exit(m.Run())
+}
+
+// A sidecar that never answers is killed after the timeout, and nothing of it stays behind:
+// the reader goroutine ends even though it had lines nobody would read.
+func TestTimeoutLeavesNoReader(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FAKE_SIDECAR", "spam")
+	before := runtime.NumGoroutine()
+	c := &Client{Root: t.TempDir(), Command: []string{exe}, Timeout: 100 * time.Millisecond}
+	for range 3 {
+		if err := c.Call("read", nil, nil); !errors.Is(err, ErrUnavailable) {
+			t.Fatalf("call: %v", err)
+		}
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for runtime.NumGoroutine() > before {
+		if time.Now().After(deadline) {
+			buf := make([]byte, 1<<16)
+			t.Fatalf("%d goroutines, %d before:\n%s", runtime.NumGoroutine(), before, buf[:runtime.Stack(buf, true)])
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+}
 
 // Every method alasd calls exists on the Python sidecar (module/control/sidecar.py), and the
 // sidecar has no public method that alasd does not call.

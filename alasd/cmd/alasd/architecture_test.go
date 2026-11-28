@@ -21,7 +21,8 @@ var allowed = map[string][]string{
 	"sidecar":   {"proc"},
 	"instances": {"sidecar", "worker"},
 	"health":    {"instances", "timeutil", "worker"},
-	"api":       {"health", "instances", "sidecar", "timeutil"},
+	// worker: the State constants of the instance statuses it serves
+	"api": {"health", "instances", "sidecar", "timeutil", "worker"},
 }
 
 func TestPackageDependencies(t *testing.T) {

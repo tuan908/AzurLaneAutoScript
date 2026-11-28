@@ -98,9 +98,9 @@ func (v *validator) check(schema map[string]any, value any, path string) {
 			v.check(sub.(map[string]any), value, path)
 		}
 	}
-	if any_, ok := schema["anyOf"].([]any); ok {
+	if alternatives, ok := schema["anyOf"].([]any); ok {
 		matched := false
-		for _, sub := range any_ {
+		for _, sub := range alternatives {
 			trial := &validator{schemas: v.schemas}
 			trial.check(sub.(map[string]any), value, path)
 			if len(trial.errors) == 0 {
@@ -303,7 +303,7 @@ func TestEventsMatchContract(t *testing.T) {
 	sc := bufio.NewScanner(resp.Body)
 	deadline := time.Now().Add(5 * time.Second)
 	kind := ""
-	for sc.Scan() && time.Now().Before(deadline) && !(seen["instance.status.changed"] && seen["log.appended"]) {
+	for sc.Scan() && time.Now().Before(deadline) && (!seen["instance.status.changed"] || !seen["log.appended"]) {
 		line := sc.Text()
 		if strings.HasPrefix(line, "event: ") {
 			kind = strings.TrimPrefix(line, "event: ")

@@ -256,13 +256,13 @@ func TestConfigEndpoints(t *testing.T) {
 	if code, body := patch("busy"); code != 503 || errCode(body) != "config_busy" {
 		t.Fatalf("busy %d %v", code, body)
 	}
-	req, _ := http.NewRequest("PATCH", e.server.URL+"/api/v1/instances/alas/config", strings.NewReader("{}"))
+	req, _ := http.NewRequest(http.MethodPatch, e.server.URL+"/api/v1/instances/alas/config", strings.NewReader("{}"))
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != 415 {
+	if resp.StatusCode != http.StatusUnsupportedMediaType {
 		t.Fatalf("no content type: %d", resp.StatusCode)
 	}
 	if code, _ := e.do(t, "PATCH", "/api/v1/instances/alas/config", `{"changes": {}}`); code != 400 {
@@ -300,7 +300,7 @@ func TestHealthDetails(t *testing.T) {
 
 func TestEventsStream(t *testing.T) {
 	e := newEnv(t, "")
-	resp, err := http.Get(e.server.URL + "/api/v1/events")
+	resp, err := http.Get(e.server.URL + "/api/v1/events") //nolint:bodyclose // closed by the defer below; the reading goroutine misleads the linter
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,11 +349,11 @@ func TestDashboard(t *testing.T) {
 		t.Fatal(err)
 	}
 	resp.Body.Close()
-	if resp.StatusCode != 307 {
+	if resp.StatusCode != http.StatusTemporaryRedirect {
 		t.Fatalf("redirect %d", resp.StatusCode)
 	}
 	get := func(path, accept string) (int, string, http.Header) {
-		req, _ := http.NewRequest("GET", e.server.URL+path, nil)
+		req, _ := http.NewRequest(http.MethodGet, e.server.URL+path, nil)
 		if accept != "" {
 			req.Header.Set("Accept", accept)
 		}

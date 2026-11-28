@@ -29,8 +29,10 @@ import (
 	"alasd/internal/instances"
 	"alasd/internal/sidecar"
 	"alasd/internal/timeutil"
+	"alasd/internal/worker"
 )
 
+// Paths and limits of the API.
 const (
 	Prefix     = "/api/v1"
 	Version    = 1
@@ -38,6 +40,7 @@ const (
 	maxBodyLen = 4 << 20
 )
 
+// API serves the control API and the dashboard. Build it with New.
 type API struct {
 	Root     string
 	Service  *instances.Service
@@ -52,6 +55,7 @@ type API struct {
 	eventConnections atomic.Int64
 }
 
+// New completes a configured API: start time, stream ID, defaults.
 func New(a *API) *API {
 	a.startedAt = time.Now()
 	a.streamID = fmt.Sprintf("%x", time.Now().UnixNano())
@@ -303,10 +307,10 @@ func (a *API) healthBody(detailed bool) map[string]any {
 	statuses := a.Service.Statuses()
 	running, failed, successes, failures := 0, 0, 0, 0
 	for _, s := range statuses {
-		switch s.State {
-		case "starting", "running", "stopping":
+		switch {
+		case s.State.Active():
 			running++
-		case "failed":
+		case s.State == worker.StateFailed:
 			failed++
 		}
 		successes += s.TaskSuccesses
@@ -326,7 +330,7 @@ func (a *API) healthBody(detailed bool) map[string]any {
 	if detailed {
 		restarts := 0
 		if a.Monitor != nil {
-			restarts = a.Monitor.RestartCount
+			restarts = a.Monitor.Restarts()
 		}
 		body["metrics"] = map[string]any{
 			"taskSuccesses":  successes,
@@ -385,7 +389,7 @@ func (a *API) start(w http.ResponseWriter, r *http.Request) (int, any, error) {
 
 func (a *API) stop(w http.ResponseWriter, r *http.Request) (int, any, error) {
 	s, err := a.Service.Stop(r.PathValue("id"))
-	return command(s, err, err == nil && s.State != "stopped" && s.State != "failed")
+	return command(s, err, err == nil && s.State != worker.StateStopped && s.State != worker.StateFailed)
 }
 
 func (a *API) restart(w http.ResponseWriter, r *http.Request) (int, any, error) {
