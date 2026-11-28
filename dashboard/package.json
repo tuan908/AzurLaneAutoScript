@@ -10,7 +10,7 @@
     "gen:api": "openapi-typescript openapi.json --output src/api/generated.ts",
     "test": "vitest run",
     "lint": "oxlint src",
-    "test:e2e": "playwright test e2e",
+    "test:e2e": "playwright test",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "fmt": "oxfmt",

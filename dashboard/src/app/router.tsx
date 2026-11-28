@@ -15,6 +15,7 @@ import { LogsSearchSchema } from "@/features/logs/search";
 import { SettingsSearchSchema } from "@/features/settings/search";
 
 import { App } from "./app";
+import { RouteError } from "./route-error";
 
 function RouteNotFound() {
   return (
@@ -116,7 +117,8 @@ const settings = createRoute({
   path: "settings",
   staticData: { dashboardTab: "settings" },
   validateSearch: SettingsSearchSchema,
-  search: { middlewares: [stripSearchParams({ q: "", task: "" })] },
+  // Every key of SettingsSearchSchema at its default, so plain links stay plain
+  search: { middlewares: [stripSearchParams({ q: "", task: "", menu: "", changed: false })] },
 }).lazy(() =>
   import("../features/settings/settings").then(({ Settings }) =>
     createLazyRoute("/$instanceId/settings")({ component: Settings }),
@@ -142,6 +144,7 @@ export const router = createRouter({
   history: createHashHistory(),
   defaultPreload: "intent",
   notFoundMode: "root",
+  defaultErrorComponent: RouteError,
   defaultPendingComponent: () => (
     <div role="status" className="p-4 text-subtle">
       Loading view…

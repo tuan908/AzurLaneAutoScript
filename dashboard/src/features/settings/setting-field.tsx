@@ -36,9 +36,11 @@ export function SettingField({
 }) {
   const id = `f-${field.path}`;
   const errorId = `${id}-error`;
+  const pathId = `${id}-path`;
+  // The label names the control; its config path and any error describe it
   const validation = {
     "aria-invalid": error ? (true as const) : undefined,
-    "aria-describedby": error ? errorId : undefined,
+    "aria-describedby": error ? `${pathId} ${errorId}` : pathId,
   };
   let control;
   if (field.readOnly) {
@@ -53,7 +55,7 @@ export function SettingField({
         {...validation}
         disabled={disabled}
         id={id}
-        aria-label={`${field.label} ${field.path}`}
+        aria-label={field.label}
         checked={value === true}
         onCheckedChange={onChange}
       >
@@ -67,7 +69,7 @@ export function SettingField({
       <Select
         {...validation}
         id={id}
-        label={`${field.label} ${field.path}`}
+        label={field.label}
         disabled={disabled}
         items={[
           ...(!known ? [{ value: String(value), label: String(value) }] : []),
@@ -120,11 +122,14 @@ export function SettingField({
     String(field.default);
   return (
     <div
-      className={`-mx-2 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-alas-sm border-t border-edge px-2 py-3 min-[981px]:grid-cols-[minmax(0,1fr)_minmax(16rem,40%)] [&>label]:flex [&>label]:flex-col [&>label]:gap-0.5 [&>label]:text-[13px] [&>label]:font-semibold ${error ? "bg-bad-soft/70 shadow-[inset_3px_0_0_var(--bad)]" : edited ? "bg-warn-soft/70 shadow-[inset_3px_0_0_var(--warn)]" : ""}`}
+      className={`-mx-2 grid grid-cols-1 gap-x-6 gap-y-1.5 rounded-alas-sm border-t border-edge px-2 py-3 min-[981px]:grid-cols-[minmax(0,1fr)_minmax(16rem,40%)] ${error ? "bg-bad-soft/70 shadow-[inset_3px_0_0_var(--bad)]" : edited ? "bg-warn-soft/70 shadow-[inset_3px_0_0_var(--warn)]" : ""}`}
     >
-      <label htmlFor={id} title={showKey ? undefined : field.path}>
+      {/* Only the label text is in <label>: the badge and Reset button would join the name */}
+      <div className="flex flex-col gap-0.5 text-[13px] font-semibold">
         <span className="inline-flex flex-wrap items-center gap-x-2">
-          <Highlight text={field.label} query={highlight} />
+          <label htmlFor={id} title={showKey ? undefined : field.path}>
+            <Highlight text={field.label} query={highlight} />
+          </label>
           {changed && (
             <span
               className="inline-flex items-center gap-1 text-[11px] font-medium text-accent before:size-1.5 before:rounded-full before:bg-accent"
@@ -146,13 +151,18 @@ export function SettingField({
             </Button>
           )}
         </span>
-        {showKey && (
-          <span className="wrap-anywhere font-code text-[11px] leading-[1.4] font-normal text-subtle">
-            <Highlight text={field.path} query={highlight} />
-          </span>
-        )}
-      </label>
-      <div className="flex min-w-0 items-center [&_[data-slot=select-trigger]]:w-full">
+        <span
+          id={pathId}
+          className={
+            showKey
+              ? "wrap-anywhere font-code text-[11px] leading-[1.4] font-normal text-subtle"
+              : "sr-only"
+          }
+        >
+          <Highlight text={field.path} query={highlight} />
+        </span>
+      </div>
+      <div className="flex min-w-0 items-center **:data-[slot=select-trigger]:w-full">
         {control}
       </div>
       {error && (

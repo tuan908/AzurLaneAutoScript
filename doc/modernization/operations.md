@@ -72,17 +72,17 @@ and latency on an isolated no-password control server with:
 
 ## Fake-worker browser smoke
 
-Use a separate copy of the checkout with the template config and a built dashboard. The
-smoke creates profiles in that copy. `--fake-workers` runs `dev_tools/fake_worker.py`
-instead of Alas; the config sidecar is the real one.
-
-```sh
-alasd/bin/alasd --port 22368 --fake-workers
-```
-
-From `dashboard/` in WSL, run the test against that server:
+The browser tests are part of `dev_tools/check.sh` (and CI). Playwright starts
+`dev_tools/e2e_server.sh`, which serves a disposable copy of this checkout: the tracked
+module, config templates and deploy files, a fresh dashboard build and alasd with
+`--fake-workers` (`dev_tools/fake_worker.py` instead of Alas; the config sidecar is the
+real one). The tests create profiles in that copy, which is removed afterwards. No local
+config comes along. From `dashboard/` in WSL:
 
 ```sh
 bunx playwright install chromium
-ALAS_E2E_BASE=http://127.0.0.1:22368 bun run test:e2e
+bun run test:e2e
 ```
+
+To run them against a server of your own instead, set `ALAS_E2E_BASE`, e.g.
+`ALAS_E2E_BASE=http://127.0.0.1:22368 bun run test:e2e`.

@@ -8,9 +8,9 @@ export const LOG_LIMIT = 2000;
 const EMPTY: readonly LogLine[] = [];
 
 function orderedLines(lines: readonly LogLine[]): LogLine[] {
-  const unique = [...new Map(lines.map((line) => [line.seq, line])).values()];
-  // oxlint-disable-next-line unicorn/no-array-sort -- unique is owned locally; retain ES2022 compatibility.
-  return unique.sort((a, b) => a.seq - b.seq);
+  return [...new Map(lines.map((line) => [line.seq, line])).values()].toSorted(
+    (a, b) => a.seq - b.seq,
+  );
 }
 
 export class LogStore {

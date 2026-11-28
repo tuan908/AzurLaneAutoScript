@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
 import { getRouteApi, useBlocker } from "@tanstack/react-router";
+import { confirm } from "@ui-sdk/react/alert-dialog";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 
 import type { ConfigField, ConfigTask } from "@/api/client";
 import { Button } from "@/shared/ui/button";
@@ -67,23 +68,31 @@ export function Settings() {
   const dirty = Object.keys(edits).length > 0;
 
   useBlocker({
-    shouldBlockFn: ({ next }) =>
+    // Leaving the page with edits asks first; closing the tab gets the browser's own prompt
+    shouldBlockFn: async ({ next }) =>
       next.pathname !== `/${encodeURIComponent(id)}/settings` &&
-      !window.confirm("You have unsaved settings. Leave and discard them?"),
+      !(await confirm({
+        title: "Discard unsaved settings?",
+        description: "Your changes on this page have not been saved.",
+        confirmLabel: "Discard",
+        cancelLabel: "Keep editing",
+      })),
     enableBeforeUnload: () => dirty,
     disabled: !dirty,
   });
 
+  // Ctrl+S / Cmd+S saves. An effect event sees the latest editor without re-subscribing.
+  const onSaveKey = useEffectEvent((event: KeyboardEvent) => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+      event.preventDefault();
+      editor.submit();
+    }
+  });
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
-        event.preventDefault();
-        editor.submit();
-      }
-    };
+    const onKey = (event: KeyboardEvent) => onSaveKey(event);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [editor]);
+  }, []);
 
   const tasks = useMemo(() => schema.data?.menus.flatMap((m) => m.tasks) ?? [], [schema.data]);
   const menus = schema.data?.menus ?? [];

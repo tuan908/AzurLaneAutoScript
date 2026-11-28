@@ -21,10 +21,10 @@ import {
 import { useState } from "react";
 
 import type { InstanceStatus } from "@/api/client";
-import { THEMES, ThemeSchema, type Theme } from "@/shared/theme";
+import { THEMES, type Theme } from "@/shared/theme";
 import { toneDot } from "@/shared/ui/status-badge";
 
-import { TAB_LABELS, TABS, TabSchema, useDashboardRoute } from "../instances/navigation";
+import { TAB_LABELS, TABS, useDashboardRoute } from "../instances/navigation";
 import { useInstances } from "../instances/queries";
 import { healthTone } from "../instances/status";
 import { useInstanceCommand } from "../instances/use-instance-command";
@@ -61,19 +61,9 @@ export function CommandPalette({ theme, onTheme }: { theme: Theme; onTheme: (t: 
     });
   };
 
-  const run = (value: string) => {
-    const [kind, ...rest] = value.split(":");
-    const arg = rest.join(":");
-    if (kind === "go") go(arg);
-    else if (kind === "tab" && current) {
-      const tab = TabSchema.safeParse(arg);
-      if (tab.success) go(current.id, tab.data);
-    } else if (kind === "task") openSettings({ q: "", task: arg });
-    else if (kind === "search") openSettings({ q: query.trim(), task: "" });
-    else if (kind === "theme") {
-      const next = ThemeSchema.safeParse(arg);
-      if (next.success) onTheme(next.data);
-    }
+  // Each item does its own work in onSelect, which runs before onAction; onAction closes.
+  // Item values only need to be unique (and searchable).
+  const close = () => {
     setOpen(false);
     setQuery("");
   };
@@ -109,7 +99,7 @@ export function CommandPalette({ theme, onTheme }: { theme: Theme; onTheme: (t: 
       <DialogContent className="fixed! top-[12vh]! left-1/2! z-50 m-0! w-[min(600px,calc(100vw-24px))]! max-w-none! -translate-x-1/2 overflow-hidden rounded-xl! border! border-edge-strong! bg-panel! p-0! text-ink shadow-alas-lg">
         <DialogTitle className="sr-only">Command palette</DialogTitle>
         <Command
-          onAction={run}
+          onAction={close}
           query={query}
           onQueryChange={setQuery}
           loop
@@ -142,7 +132,11 @@ export function CommandPalette({ theme, onTheme }: { theme: Theme; onTheme: (t: 
             <CommandGroup>
               <CommandGroupLabel className={groupLabelClass}>Instances</CommandGroupLabel>
               {instances.map((instance) => (
-                <InstanceItem key={instance.id} instance={instance} />
+                <InstanceItem
+                  key={instance.id}
+                  instance={instance}
+                  onSelect={() => go(instance.id)}
+                />
               ))}
             </CommandGroup>
             {current && (
@@ -156,6 +150,7 @@ export function CommandPalette({ theme, onTheme }: { theme: Theme; onTheme: (t: 
                       value={`tab:${tab}`}
                       keywords={[tab]}
                       className={itemClass}
+                      onSelect={() => go(current.id, tab)}
                     >
                       Open {TAB_LABELS[tab]}
                     </CommandItem>
@@ -175,6 +170,7 @@ export function CommandPalette({ theme, onTheme }: { theme: Theme; onTheme: (t: 
                       value={`task:${task.id}`}
                       keywords={[task.id, menu, "settings"]}
                       className={itemClass}
+                      onSelect={() => openSettings({ q: "", task: task.id })}
                     >
                       <span className="min-w-0 flex-1 truncate">{task.name}</span>
                       <span className="text-[11px] text-subtle">{menu}</span>
@@ -192,6 +188,7 @@ export function CommandPalette({ theme, onTheme }: { theme: Theme; onTheme: (t: 
                   value={`theme:${t}`}
                   keywords={["theme", "appearance"]}
                   className={itemClass}
+                  onSelect={() => onTheme(t)}
                 >
                   {t === "system"
                     ? "Use the system theme"
@@ -208,7 +205,12 @@ export function CommandPalette({ theme, onTheme }: { theme: Theme; onTheme: (t: 
                   <CommandGroupLabel className={groupLabelClass}>
                     Settings of {current.id}
                   </CommandGroupLabel>
-                  <CommandItem value="search:settings" keywords={[query]} className={itemClass}>
+                  <CommandItem
+                    value="search:settings"
+                    keywords={[query]}
+                    className={itemClass}
+                    onSelect={() => openSettings({ q: query.trim(), task: "" })}
+                  >
                     <span>Search settings for “{query.trim()}”</span>
                   </CommandItem>
                 </CommandGroup>
@@ -221,13 +223,14 @@ export function CommandPalette({ theme, onTheme }: { theme: Theme; onTheme: (t: 
   );
 }
 
-function InstanceItem({ instance }: { instance: InstanceStatus }) {
+function InstanceItem({ instance, onSelect }: { instance: InstanceStatus; onSelect: () => void }) {
   const tone = healthTone(instance);
   return (
     <CommandItem
       value={`go:${instance.id}`}
       keywords={["instance", "profile"]}
       className={itemClass}
+      onSelect={onSelect}
     >
       <span className={`size-2 shrink-0 rounded-full ${toneDot(tone.tone)}`} aria-hidden="true" />
       <span className="min-w-0 flex-1 truncate">{instance.id}</span>

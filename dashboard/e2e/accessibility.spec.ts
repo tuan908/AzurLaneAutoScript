@@ -1,10 +1,10 @@
-import { fileURLToPath } from "node:url";
-
 import { expect, test, type Page, type Route } from "@playwright/test";
 
 import { instanceFixture } from "../src/api/test-fixtures";
 
 const origin = "http://dashboard.test";
+// The dashboard files come from the e2e server (playwright.config.ts), the API is mocked
+const base = process.env["ALAS_E2E_BASE"];
 const settingsPath = "/api/v1/instances/alas/config";
 const fields = Array.from({ length: 12 }, (_, index) => ({
   path: `Sample.Parameters.Value${index}`,
@@ -15,12 +15,46 @@ const fields = Array.from({ length: 12 }, (_, index) => ({
   help: "",
 }));
 
+// GET of the Sample task's config and schema; anything else is left to the caller.
+function sampleSettings(route: Route) {
+  const path = new URL(route.request().url()).pathname;
+  if (path === settingsPath) {
+    return route.fulfill({
+      json: {
+        revision: "0123456789abcdef",
+        config: { Sample: { Parameters: { Value0: "original" } } },
+      },
+    });
+  }
+  if (path === `${settingsPath}/schema`) {
+    return route.fulfill({
+      json: {
+        lang: "en",
+        menus: [
+          {
+            id: "general",
+            name: "General",
+            tasks: [
+              {
+                id: "Sample",
+                name: "Sample",
+                help: "",
+                groups: [{ id: "Parameters", name: "Parameters", help: "", fields }],
+              },
+            ],
+          },
+        ],
+      },
+    });
+  }
+  return undefined;
+}
+
 async function mockDashboard(page: Page, api: (route: Route) => Promise<void> | undefined) {
   await page.route(`${origin}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path.startsWith("/dashboard/")) {
-      const file = path === "/dashboard/" ? "index.html" : path.slice("/dashboard/".length);
-      await route.fulfill({ path: fileURLToPath(new URL(`../dist/${file}`, import.meta.url)) });
+      await route.fulfill({ response: await route.fetch({ url: `${base}${path}` }) });
       return;
     }
     if (path === "/api/v1/events") {
@@ -64,40 +98,11 @@ test("keeps settings actions in the layout and identifies invalid fields after S
         },
       });
     }
-    if (path === settingsPath) {
-      return route.fulfill({
-        json: {
-          revision: "0123456789abcdef",
-          config: { Sample: { Parameters: { Value0: "original" } } },
-        },
-      });
-    }
-    if (path === `${settingsPath}/schema`) {
-      return route.fulfill({
-        json: {
-          lang: "en",
-          menus: [
-            {
-              id: "general",
-              name: "General",
-              tasks: [
-                {
-                  id: "Sample",
-                  name: "Sample",
-                  help: "",
-                  groups: [{ id: "Parameters", name: "Parameters", help: "", fields }],
-                },
-              ],
-            },
-          ],
-        },
-      });
-    }
-    return undefined;
+    return sampleSettings(route);
   });
 
-  await page.goto(`${origin}/dashboard/#/alas/settings`);
-  const input = page.getByRole("textbox", { name: /^Value 0 / });
+  await page.goto(`${origin}/dashboard/#/alas/settings?task=Sample`);
+  const input = page.getByRole("textbox", { name: "Value 0", exact: true });
   await input.fill("1");
   const actions = page.getByRole("region", { name: "Unsaved changes" });
   await expect(actions).toHaveCSS("position", "static");
@@ -107,7 +112,7 @@ test("keeps settings actions in the layout and identifies invalid fields after S
   await expect(summary).toBeFocused();
   await expect(summary).toContainText("Sample.Parameters.Value0: Enter at least 10");
   await expect(input).toHaveAttribute("aria-invalid", "true");
-  await expect(input).toHaveAccessibleDescription("Enter at least 10");
+  await expect(input).toHaveAccessibleDescription("Sample.Parameters.Value0 Enter at least 10");
   await input.fill("10");
   await expect(input).not.toHaveAttribute("aria-invalid", "true");
   await actions.getByRole("button", { name: "Save (1)", exact: true }).click();
@@ -222,6 +227,32 @@ test("announces live connection and recovery changes without announcing each cou
   await expect(status.filter({ hasText: "Next attempt" })).toHaveCount(0);
 });
 
+test("asks before leaving unsaved settings, in a dialog that keeps the edits by default", async ({
+  page,
+}) => {
+  await mockDashboard(page, sampleSettings);
+  await page.goto(`${origin}/dashboard/#/alas/settings?task=Sample`);
+  const input = page.getByRole("textbox", { name: "Value 0", exact: true });
+  await input.fill("changed");
+  const overview = page.getByRole("navigation", { name: "Profile views" }).getByRole("link", {
+    name: "Overview",
+  });
+
+  await overview.click();
+  const dialog = page.getByRole("alertdialog", { name: "Discard unsaved settings?" });
+  await expect(dialog).toBeVisible();
+  // The least destructive answer has the focus
+  await expect(dialog.getByRole("button", { name: "Keep editing" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page).toHaveURL(/#\/alas\/settings\?task=Sample$/);
+  await expect(input).toHaveValue("changed");
+
+  await overview.click();
+  await dialog.getByRole("button", { name: "Discard" }).click();
+  await expect(page).toHaveURL(/#\/alas\/overview$/);
+});
+
 test("keeps status and log text at 4.5 to 1 contrast in both themes", async ({ page }) => {
   await mockDashboard(page, () => undefined);
   await page.goto(`${origin}/dashboard/#/alas/logs`);
@@ -231,7 +262,10 @@ test("keeps status and log text at 4.5 to 1 contrast in both themes", async ({ p
     const contrast = await page.evaluate(() => {
       const colors = getComputedStyle(document.documentElement);
       const luminance = (hex: string) => {
-        const channels = hex.slice(1).match(/../g) ?? [];
+        // The minifier shortens #000000 to #000
+        const digits =
+          hex.length === 4 ? [...hex.slice(1)].map((d) => d + d).join("") : hex.slice(1);
+        const channels = digits.match(/../g) ?? [];
         const linear = channels.map((channel) => {
           const value = Number.parseInt(channel, 16) / 255;
           return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;

@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 
+// Set by playwright.config.ts: its own disposable server, or ALAS_E2E_BASE
 const base = process.env["ALAS_E2E_BASE"];
-if (!base) throw new Error("Set ALAS_E2E_BASE to an isolated server with a fake worker");
+if (!base) throw new Error("Run through playwright.config.ts, or set ALAS_E2E_BASE");
 
 test("distinguishes pending, unavailable, empty, and stale dashboard data", async ({
   page,
@@ -96,7 +97,7 @@ test("opens nested views, restores route search, and shows invalid routes", asyn
   );
 
   await page.goto(`${profile}/logs?filter=Scheduler&level=warn`);
-  const filter = page.getByRole("textbox", { name: "Filter logs" });
+  const filter = page.getByRole("searchbox", { name: "Filter logs" });
   await expect(filter).toHaveValue("Scheduler");
   await filter.fill("Commission");
   await expect(page).toHaveURL(`${profile}/logs?filter=Commission&level=warn`);
@@ -108,10 +109,11 @@ test("opens nested views, restores route search, and shows invalid routes", asyn
   await expect(filter).toHaveValue("Commission");
 
   await page.goto(`${profile}/settings?q=Alas.Emulator.Serial`);
-  await expect(page.getByRole("textbox", { name: "Search settings" })).toHaveValue(
+  await expect(page.getByRole("searchbox", { name: "Search settings" })).toHaveValue(
     "Alas.Emulator.Serial",
   );
-  await expect(page.getByRole("textbox", { name: /Alas\.Emulator\.Serial$/ })).toBeVisible();
+  // A setting's control is named by its label and described by its path; the id holds the path
+  await expect(page.locator('[id="f-Alas.Emulator.Serial"]')).toBeVisible();
 
   await page.goto(`${profile}/unknown`);
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
@@ -140,7 +142,7 @@ test("edits a profile and reconnects to the same worker after closing the tab", 
     await page.getByRole("button", { name: "Create", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`#/${name}/settings$`));
 
-    const editSerial = () => page.getByRole("textbox", { name: /Alas\.Emulator\.Serial$/ });
+    const editSerial = () => page.locator('[id="f-Alas.Emulator.Serial"]');
     const configUrl = `${base}/api/v1/instances/${name}/config`;
     const saveGate = new Promise<void>((resolve) => {
       releaseSave = resolve;
@@ -154,9 +156,7 @@ test("edits a profile and reconnects to the same worker after closing the tab", 
     await page.getByRole("button", { name: "Save (1)" }).click();
     await expect(editSerial()).toBeDisabled();
     await page.getByLabel("Search settings").fill("Alas.Emulator.ScreenshotMethod");
-    await expect(
-      page.getByRole("combobox", { name: /Alas\.Emulator\.ScreenshotMethod$/ }),
-    ).toBeDisabled();
+    await expect(page.locator('[id="f-Alas.Emulator.ScreenshotMethod"]')).toBeDisabled();
     releaseSave();
     await expect(page.getByText("Saved 1 setting(s)")).toBeVisible();
 
@@ -196,6 +196,8 @@ test("edits a profile and reconnects to the same worker after closing the tab", 
     await expect(page.getByRole("button", { name: "Restart", exact: true })).toBeDisabled();
     started = true;
     releaseStart();
+    // The start is confirmed by a toast (rendered by OverlayHost)
+    await expect(page.getByText(`Started ${name}`, { exact: true })).toHaveCount(1);
     await page.getByRole("link", { name: "Logs", exact: true }).click();
     await expect(page.getByRole("region", { name: "Recent log lines" })).toContainText(
       "Smoke worker ready",

@@ -96,7 +96,8 @@ export function Logs() {
     link.href = downloadUrl;
     link.download = `${instanceId}-log.txt`;
     link.click();
-    URL.revokeObjectURL(downloadUrl);
+    // Revoked after the click has started the download: revoking at once can cancel it
+    setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
   };
 
   return (

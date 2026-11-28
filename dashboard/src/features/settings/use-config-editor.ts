@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 
 import { ApiError, configService, type ConfigField, type ConfigValue } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
+import { ApiErrorBodySchema } from "@/api/schemas";
 
 import { changeDraft, draftValue, type Draft } from "./config-draft";
 import { configQuery } from "./queries";
@@ -31,19 +32,9 @@ export function useConfigEditor(id: string) {
     },
     onError: (error) => {
       if (error instanceof ApiError && error.status === 409) setConflict(true);
-      if (
-        error instanceof ApiError &&
-        error.status === 400 &&
-        error.body["fields"] &&
-        typeof error.body["fields"] === "object"
-      ) {
-        setErrors(
-          Object.fromEntries(
-            Object.entries(error.body["fields"]).filter(
-              (entry): entry is [string, string] => typeof entry[1] === "string",
-            ),
-          ),
-        );
+      if (error instanceof ApiError && error.status === 400) {
+        const fields = ApiErrorBodySchema.shape.fields.safeParse(error.body["fields"]);
+        if (fields.success && fields.data) setErrors(fields.data);
       }
     },
     onSettled: () => {

@@ -1,6 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
-import { Toast, ToastClose, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/react/toast";
+import { OverlayHost } from "@ui-sdk/react/overlays";
+import { Toast, ToastClose, ToastDescription, ToastTitle } from "@ui-sdk/react/toast";
 import { useEffect, useRef, useState } from "react";
 
 import { ApiError, setToken } from "@/api/client";
@@ -68,18 +69,24 @@ export function App() {
         onSelect={(id) => go(id, tab)}
         onCreate={(id) => go(id, "settings")}
       />
-      <ToastRegion side="bottom" align="end" className="z-50">
-        {() => (
-          <Toast className="grid! min-w-70 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-alas! border! border-edge-strong! bg-panel! px-3.5! py-3! text-ink! shadow-alas-lg before:mt-1.5 before:size-2 before:rounded-full before:bg-accent data-[type=success]:before:bg-ok data-[type=error]:before:bg-bad">
-            <ToastTitle className="col-start-2 text-[13px] font-semibold" />
-            <ToastDescription className="col-start-2 text-xs text-subtle" />
-            <ToastClose
-              aria-label="Dismiss"
-              className="col-start-3 row-start-1 h-6! min-h-0! w-6! rounded-sm! border-0! bg-transparent! p-0! text-subtle! hover:text-ink!"
-            />
-          </Toast>
-        )}
-      </ToastRegion>
+      {/* Renders toast() and confirm() (like discarding unsaved settings) */}
+      <OverlayHost
+        toast={{
+          side: "bottom",
+          align: "end",
+          className: "z-50",
+          children: () => (
+            <Toast className="grid! min-w-70 grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-alas! border! border-edge-strong! bg-panel! px-3.5! py-3! text-ink! shadow-alas-lg before:mt-1.5 before:size-2 before:rounded-full before:bg-accent data-[type=success]:before:bg-ok data-[type=error]:before:bg-bad">
+              <ToastTitle className="col-start-2 text-[13px] font-semibold" />
+              <ToastDescription className="col-start-2 text-xs text-subtle" />
+              <ToastClose
+                aria-label="Dismiss"
+                className="col-start-3 row-start-1 h-6! min-h-0! w-6! rounded-sm! border-0! bg-transparent! p-0! text-subtle! hover:text-ink!"
+              />
+            </Toast>
+          ),
+        }}
+      />
       <main
         ref={mainContent}
         id="dashboard-content"

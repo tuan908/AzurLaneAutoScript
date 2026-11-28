@@ -236,8 +236,13 @@ export const ProfileNameSchema = z
   })
   .refine((name) => !RESERVED_NAME.test(name), { error: "This profile name is reserved" });
 
+// Error responses (errorBody in alasd/internal/api/types.go; openapi.json has no schema for
+// them): {"error": {code, message}}, plus the current revision of a config conflict (409)
+// or the invalid fields of a rejected config update (400).
 export const ApiErrorBodySchema = z.object({
   error: z.object({ code: z.string(), message: z.string() }),
+  revision: z.string().optional(),
+  fields: z.record(z.string(), z.string()).optional(),
 });
 
 // ------------------------------------------------------------------ types

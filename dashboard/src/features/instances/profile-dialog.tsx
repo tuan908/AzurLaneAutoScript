@@ -17,6 +17,9 @@ import { Select } from "@/shared/ui/select";
 
 import { applyInstanceUpdate } from "./instance-cache";
 
+// Profile names cannot contain ":" (ProfileNameSchema), so this never names a profile
+const DEFAULT_SOURCE = ":default";
+
 export default function ProfileDialog({
   instances,
   onClose,
@@ -27,12 +30,12 @@ export default function ProfileDialog({
   onCreate: (id: string) => void;
 }) {
   const qc = useQueryClient();
-  const [source, setSource] = useState("default");
+  const [source, setSource] = useState(DEFAULT_SOURCE);
   const [nameError, setNameError] = useState<string | null>(null);
   const create = useMutation({
     meta: { invalidates: [queryKeys.instances, queryKeys.health] },
     mutationFn: (id: string) =>
-      instanceService.create(id, source === "default" ? null : source.slice(8)),
+      instanceService.create(id, source === DEFAULT_SOURCE ? null : source),
     onSuccess: (profile) => {
       applyInstanceUpdate(qc, profile);
       onCreate(profile.id);
@@ -87,11 +90,8 @@ export default function ProfileDialog({
             <Select
               id="profile-source"
               items={[
-                { value: "default", label: "Default settings" },
-                ...instances.map((s) => ({
-                  value: "profile:" + s.id,
-                  label: s.id,
-                })),
+                { value: DEFAULT_SOURCE, label: "Default settings" },
+                ...instances.map((s) => ({ value: s.id, label: s.id })),
               ]}
               value={source}
               onValueChange={setSource}

@@ -51,7 +51,7 @@ for group in "${groups[@]}"; do
             tests/shop_event tests/equipment tests/meowfficer tests/testing tests/dev_tools
         ;;
     ui)
-        step "dashboard: types, lint, format, unit and architecture tests"
+        step "dashboard: types, lint, format, unit and architecture tests, end-to-end tests"
         (
             cd dashboard
             bun install --frozen-lockfile >/dev/null
@@ -64,6 +64,9 @@ for group in "${groups[@]}"; do
             fi
             bun run check
             bun run test
+            # Against a disposable ALAS copy with fake workers (dev_tools/e2e_server.sh)
+            bunx playwright install chromium >/dev/null
+            bun run test:e2e
         )
         ;;
     *)

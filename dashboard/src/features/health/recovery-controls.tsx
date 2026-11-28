@@ -10,6 +10,7 @@ import {
   type PolicyUpdate,
 } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
+import { MAX_RESTARTS_PER_HOUR, MAX_STALL_MINUTES } from "@/api/schemas";
 import { Banner } from "@/shared/ui/banner";
 import { Card } from "@/shared/ui/card";
 
@@ -90,7 +91,7 @@ export function RecoveryControls({ status }: { status: InstanceStatus }) {
               id="r-stall-min"
               type="number"
               min={0}
-              max={1440}
+              max={MAX_STALL_MINUTES}
               value={stallMinutes}
               disabled={update.isPending}
               onValueChange={setStallDraft}
@@ -130,7 +131,7 @@ export function RecoveryControls({ status }: { status: InstanceStatus }) {
             id="r-max"
             type="number"
             min={0}
-            max={60}
+            max={MAX_RESTARTS_PER_HOUR}
             key={global.maxRestartsPerHour}
             defaultValue={String(global.maxRestartsPerHour)}
             disabled={updateGlobal.isPending || recovery.isError}
