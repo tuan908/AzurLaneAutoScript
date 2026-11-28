@@ -1,8 +1,8 @@
 import type { InstanceStatus } from "@/api/client";
-import { untilNextRun } from "@/shared/time";
+import { useNow } from "@/shared/hooks/use-now";
 import { Banner } from "@/shared/ui/banner";
 import { Button } from "@/shared/ui/button";
-import { useNow } from "@/shared/use-now";
+import { untilNextRun } from "@/shared/utils/time";
 
 import { useDashboardRoute, type Tab } from "./navigation";
 

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import * as z from "zod";
 
-import { loadPreference, savePreference } from "@/shared/storage";
+import { loadPreference, savePreference } from "@/shared/utils/storage";
 
 export const LANGS = ["en-US", "zh-CN", "zh-TW", "ja-JP"] as const;
 export const LangSchema = z.enum(LANGS);

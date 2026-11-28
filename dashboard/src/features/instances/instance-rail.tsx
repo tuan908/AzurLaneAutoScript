@@ -2,11 +2,11 @@ import { Button as SdkButton } from "@ui-sdk/react/button";
 import { lazy, Suspense, useRef, useState } from "react";
 
 import type { InstanceStatus } from "@/api/client";
+import { useNow } from "@/shared/hooks/use-now";
 import { Button } from "@/shared/ui/button";
 import { Icon } from "@/shared/ui/icon";
 import { SectionLabel } from "@/shared/ui/section-label";
 import { toneDot } from "@/shared/ui/status-badge";
-import { useNow } from "@/shared/use-now";
 
 import { healthTone, statusLine } from "./status";
 
@@ -57,7 +57,7 @@ export function InstanceRail({
         return (
           <SdkButton
             key={s.id}
-            className="grid h-auto min-h-16 w-full min-w-50 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 rounded-alas border border-transparent bg-transparent px-3 py-2.5 text-left transition-colors hover:bg-fill aria-[current=true]:bg-panel aria-[current=true]:shadow-raised rail:min-w-0"
+            className="grid h-auto min-h-16 w-full min-w-50 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 rounded-alas border border-transparent bg-transparent px-3 py-2.5 text-left transition-colors hover:bg-fill aria-current:bg-panel aria-current:shadow-raised rail:min-w-0"
             onClick={() => onSelect(s.id)}
             aria-current={s.id === selected ? "true" : undefined}
           >
@@ -72,7 +72,7 @@ export function InstanceRail({
             ) : (
               <span />
             )}
-            <span className="col-start-2 col-end-[-1] truncate text-xs text-subtle">
+            <span className="col-start-2 -col-end-1 truncate text-xs text-subtle">
               {statusLine(s, now)}
             </span>
           </SdkButton>

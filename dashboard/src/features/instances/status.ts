@@ -1,5 +1,5 @@
 import type { InstanceStatus } from "@/api/client";
-import { since } from "@/shared/time";
+import { since } from "@/shared/utils/time";
 
 export type Tone = "ok" | "warn" | "bad" | "idle";
 

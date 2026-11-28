@@ -9,8 +9,8 @@ import { InstanceRail } from "@/features/instances/instance-rail";
 import { useDashboardRoute } from "@/features/instances/navigation";
 import { useInstances } from "@/features/instances/queries";
 import { connectEvents } from "@/features/live-updates/events";
-import { useTheme } from "@/shared/theme";
 import { Button } from "@/shared/ui/button";
+import { useTheme } from "@/shared/utils/theme";
 
 import { Login } from "./login";
 import { TopBar } from "./top-bar";

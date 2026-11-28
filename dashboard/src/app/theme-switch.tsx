@@ -4,7 +4,7 @@ import {
   SegmentedControlItem,
 } from "@ui-sdk/react/segmented-control";
 
-import { THEMES, ThemeSchema, type Theme } from "@/shared/theme";
+import { THEMES, ThemeSchema, type Theme } from "@/shared/utils/theme";
 
 const LABELS: Record<Theme, string> = {
   system: "Auto",

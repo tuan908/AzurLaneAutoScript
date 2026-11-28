@@ -38,7 +38,7 @@ export function createDashboardSync(
         refetchType: "none",
       });
       signal.throwIfAborted();
-      const instances = await client.fetchQuery(instanceOptions(client));
+      const instances = await client.query(instanceOptions(client));
       // Limit concurrent backlog requests; publish only after every request succeeds.
       const backlogs: {
         id: string;

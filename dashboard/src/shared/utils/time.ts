@@ -1,34 +1,37 @@
 // Times and durations as the dashboard shows them.
 //
-// ALAS writes server-local times as "YYYY-MM-DD HH:MM:SS" (task next runs, config values);
+// ALAS writes server-local times as "YYYY-MM-DD HH:mm:ss" (task next runs, config values);
 // the API's own times are ISO with an offset. The server runs on the browser's machine, so
 // local times are read in the browser's time zone.
+import dayjs from "dayjs";
+import customParseFormat from "dayjs/plugin/customParseFormat";
+import duration from "dayjs/plugin/duration";
 
-const ALAS_LOCAL = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}(:\d{2})?$/;
+dayjs.extend(customParseFormat);
+dayjs.extend(duration);
+
+const ALAS_FORMAT = "YYYY-MM-DD HH:mm:ss";
+const ALAS_FORMATS = [ALAS_FORMAT, "YYYY-MM-DD HH:mm"];
 
 /** Milliseconds since the epoch, NaN when the text is not a time. */
 export function parseTime(value: string): number {
-  return new Date(ALAS_LOCAL.test(value) ? value.replace(" ", "T") : value).getTime();
+  const local = dayjs(value, ALAS_FORMATS, true);
+  return (local.isValid() ? local : dayjs(value)).valueOf();
 }
-
-const pad = (n: number) => String(n).padStart(2, "0");
 
 /** The ALAS local format, "2026-11-26 21:05:09". */
 export function formatAlasTime(t: number): string {
-  const d = new Date(t);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  return dayjs(t).format(ALAS_FORMAT);
 }
 
 /** The two largest units: "2d 5h", "3m 12s". */
 export function formatDuration(seconds: number): string {
-  const s = Math.max(0, Math.floor(seconds));
-  const d = Math.floor(s / 86400);
-  const h = Math.floor((s % 86400) / 3600);
-  const m = Math.floor((s % 3600) / 60);
-  if (d) return `${d}d ${h}h`;
-  if (h) return `${h}h ${m}m`;
-  if (m) return `${m}m ${s % 60}s`;
-  return `${s}s`;
+  const d = dayjs.duration(Math.max(0, Math.floor(seconds)), "seconds");
+  const days = Math.floor(d.asDays());
+  if (days) return `${days}d ${d.hours()}h`;
+  if (d.hours()) return `${d.hours()}h ${d.minutes()}m`;
+  if (d.minutes()) return `${d.minutes()}m ${d.seconds()}s`;
+  return `${d.seconds()}s`;
 }
 
 /** Time elapsed since `value`, "—" without a time. */

@@ -7,7 +7,7 @@
 //
 // Tests live in a __tests__ folder beside the code they test.
 // Plus two single owners: the network belongs to api/http-client.ts, browser storage to
-// shared/storage.ts (and the session-only login token in api/client.ts). Services in
+// shared/utils/storage.ts (and the session-only login token in api/client.ts). Services in
 // api/services/ go through the HttpClient that api/client.ts configures.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -105,10 +105,10 @@ describe("dashboard architecture", () => {
     expect(misplaced).toEqual([]);
   });
 
-  it("only shared/storage.ts (and the token in api/client.ts) uses browser storage", () => {
+  it("only shared/utils/storage.ts (and the token in api/client.ts) uses browser storage", () => {
     expect(
       usesOutside(/\b(localStorage|sessionStorage|indexedDB)\b/, [
-        "shared/storage.ts",
+        "shared/utils/storage.ts",
         "api/client.ts",
       ]),
     ).toEqual([]);

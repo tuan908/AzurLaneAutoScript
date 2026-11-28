@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatAlasTime, formatDuration, parseTime, untilNextRun } from "../time";
+import { formatAlasTime, formatDuration, parseTime, relativeTime, untilNextRun } from "../time";
 
 describe("formatDuration", () => {
   it("picks the two largest units", () => {
@@ -26,5 +26,13 @@ describe("ALAS local times", () => {
   it("round-trip through parseTime and formatAlasTime", () => {
     expect(formatAlasTime(parseTime("2026-11-26 21:05:09"))).toBe("2026-11-26 21:05:09");
     expect(parseTime("nope")).toBeNaN();
+  });
+});
+
+describe("relativeTime", () => {
+  const now = new Date("2026-11-25T10:00:00").getTime();
+  it("reads ahead and behind", () => {
+    expect(relativeTime(now + 2 * 3600_000, now)).toBe("in 2 hours");
+    expect(relativeTime(now - 5 * 60_000, now)).toBe("5 minutes ago");
   });
 });

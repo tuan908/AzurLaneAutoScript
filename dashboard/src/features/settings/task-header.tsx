@@ -2,11 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 
 import type { ConfigField, ConfigTask, ConfigValue } from "@/api/client";
-import { formatAlasTime, relativeTime } from "@/shared/time";
+import { useNow } from "@/shared/hooks/use-now";
 import { Button } from "@/shared/ui/button";
 import { Icon } from "@/shared/ui/icon";
 import { StatusBadge } from "@/shared/ui/status-badge";
-import { useNow } from "@/shared/use-now";
+import { formatAlasTime, relativeTime } from "@/shared/utils/time";
 
 import { tasksQuery } from "../scheduler/queries";
 import { parseNextRun, schedulerOf } from "./task-state";

@@ -5,7 +5,7 @@ import { TabSchema } from "@/features/instances/navigation";
 import { LogsSearchSchema } from "@/features/logs/search";
 import { LangSchema } from "@/features/settings/lang";
 import { SettingsSearchSchema } from "@/features/settings/search";
-import { ThemeSchema } from "@/shared/theme";
+import { ThemeSchema } from "@/shared/utils/theme";
 
 describe("route search params", () => {
   it("fill in defaults for missing params", () => {

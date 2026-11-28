@@ -3,8 +3,8 @@ import { Button as SdkButton } from "@ui-sdk/react/button";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 
 import type { ConfigField, ConfigSchema, ConfigTask, ConfigValue } from "@/api/client";
-import { relativeTime } from "@/shared/time";
-import { useNow } from "@/shared/use-now";
+import { useNow } from "@/shared/hooks/use-now";
+import { relativeTime } from "@/shared/utils/time";
 
 import { tasksQuery } from "../scheduler/queries";
 import { splitHelp } from "./help";

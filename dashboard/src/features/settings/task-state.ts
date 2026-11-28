@@ -1,5 +1,5 @@
 import type { ConfigField, ConfigTask, ConfigValue } from "@/api/client";
-import { parseTime } from "@/shared/time";
+import { parseTime } from "@/shared/utils/time";
 
 export const SCHEDULER_GROUP = "Scheduler";
 

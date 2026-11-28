@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { ConfigField, ConfigTask } from "@/api/client";
-import { formatAlasTime } from "@/shared/time";
+import { formatAlasTime } from "@/shared/utils/time";
 
 import {
   headerPaths,

@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 
 import type { InstanceStatus } from "@/api/client";
-import { since } from "@/shared/time";
+import { useNow } from "@/shared/hooks/use-now";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
 import { Metric } from "@/shared/ui/metric";
 import { QueryContent } from "@/shared/ui/query-content";
-import { useNow } from "@/shared/use-now";
+import { since } from "@/shared/utils/time";
 
 import { useDashboardRoute } from "../instances/navigation";
 import { healthTone } from "../instances/status";

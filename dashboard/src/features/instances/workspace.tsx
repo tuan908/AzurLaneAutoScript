@@ -2,10 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { createContext, use, type ReactNode } from "react";
 
 import { type InstanceStatus } from "@/api/client";
+import { useNow } from "@/shared/hooks/use-now";
 import { Button } from "@/shared/ui/button";
 import { Icon } from "@/shared/ui/icon";
 import { StatusBadge } from "@/shared/ui/status-badge";
-import { useNow } from "@/shared/use-now";
 
 import { TAB_LABELS, tabPath, TABS } from "./navigation";
 import { healthTone, statusLine } from "./status";

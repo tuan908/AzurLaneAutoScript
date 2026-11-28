@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { useNow } from "@/shared/hooks/use-now";
 import { Metric } from "@/shared/ui/metric";
-import { useNow } from "@/shared/use-now";
 
 import { useWorkspaceStatus } from "../instances/workspace";
 import { ApiMetrics } from "./api-metrics";

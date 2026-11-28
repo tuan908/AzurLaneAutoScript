@@ -19,7 +19,7 @@ export function ServerChecks() {
           return (
             <>
               {checks.length ? (
-                <ul className="flex flex-col [&_li]:grid [&_li]:grid-cols-[auto_max-content_minmax(0,1fr)] [&_li]:items-center [&_li]:gap-2.5 [&_li]:border-b [&_li]:border-edge [&_li]:py-[9px] [&_li]:text-body [&_li:last-child]:border-b-0">
+                <ul className="flex flex-col [&_li]:grid [&_li]:grid-cols-[auto_max-content_minmax(0,1fr)] [&_li]:items-center [&_li]:gap-2.5 [&_li]:border-b [&_li]:border-edge [&_li]:py-2.25 [&_li]:text-body [&_li:last-child]:border-b-0">
                   {checks.map((c) => (
                     <li key={c.name}>
                       <span

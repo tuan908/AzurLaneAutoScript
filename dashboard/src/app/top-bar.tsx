@@ -4,10 +4,10 @@ import { CommandPalette } from "@/features/command-palette/command-palette";
 import { healthQuery } from "@/features/health/queries";
 import { useConnection, useConnectionError } from "@/features/live-updates/events";
 import { LANGS, LangSchema, saveLang, useLang } from "@/features/settings/lang";
-import type { Theme } from "@/shared/theme";
-import { formatDuration } from "@/shared/time";
 import { Chip } from "@/shared/ui/chip";
 import { Select } from "@/shared/ui/select";
+import type { Theme } from "@/shared/utils/theme";
+import { formatDuration } from "@/shared/utils/time";
 
 import { Brand } from "./brand";
 import { ThemeSwitch } from "./theme-switch";

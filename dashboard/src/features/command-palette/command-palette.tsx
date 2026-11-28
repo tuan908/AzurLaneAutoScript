@@ -1,28 +1,28 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandGroupLabel,
-    CommandInput,
-    CommandItem,
-    CommandList,
-    CommandSeparator,
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandGroupLabel,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
 } from "@ui-sdk/react/command";
 import {
-    Dialog,
-    DialogBackdrop,
-    DialogContent,
-    DialogShortcut,
-    DialogTitle,
-    DialogTrigger,
+  Dialog,
+  DialogBackdrop,
+  DialogContent,
+  DialogShortcut,
+  DialogTitle,
+  DialogTrigger,
 } from "@ui-sdk/react/dialog";
 import { useState } from "react";
 
 import type { InstanceStatus } from "@/api/client";
-import { THEMES, type Theme } from "@/shared/theme";
 import { toneDot } from "@/shared/ui/status-badge";
+import { THEMES, type Theme } from "@/shared/utils/theme";
 
 import { TAB_LABELS, TABS, useDashboardRoute } from "../instances/navigation";
 import { useInstances } from "../instances/queries";
