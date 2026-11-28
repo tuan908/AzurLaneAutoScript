@@ -34,8 +34,8 @@ browser ── HTTP + SSE ──▶ alasd (Go)                       one per ALA
 
 | Contract | Source | Checked by |
 |---|---|---|
-| HTTP API and event payloads | `dashboard/openapi.json` | Go `contract_test.go`, `TestRoutesMatchOpenAPI`; dashboard `schemas.test.ts` (ADR 0002) |
-| Recovery policy limits | `openapi.json` `minimum`/`maximum` | Go `health/contract_test.go`, dashboard `schemas.test.ts` |
+| HTTP API and event payloads | `dashboard/openapi.json` | Go `contract_test.go`, `TestRoutesMatchOpenAPI`; dashboard `api/__tests__/schemas.test.ts` (ADR 0002) |
+| Recovery policy limits | `openapi.json` `minimum`/`maximum` | Go `health/contract_test.go`, dashboard `api/__tests__/schemas.test.ts` |
 | Instance and health states, check statuses | `openapi.json` enums | Go `worker.AllStates`, `health.AllStates`, `health.AllCheckStatuses` in `api/states_contract_test.go` |
 | Worker protocol: exit codes, lock folder, `log` key, `stop` command, takeover log line | `module/exception.py`, `module/control/worker.py` | Go `worker/protocol_test.go`, `health/contract_test.go` |
 | Sidecar methods | `module/control/sidecar.py` | Go `sidecar_test.go` (both directions) |
@@ -49,7 +49,7 @@ browser ── HTTP + SSE ──▶ alasd (Go)                       one per ALA
 - `alasd`: `logging`, `proc`, `timeutil` → `worker` → `sidecar` → `instances` → `health` → `api` →
   `cmd/alasd` (exact edges in `cmd/alasd/architecture_test.go`, ADR 0003).
 - Dashboard: `api` → `shared` → `features/*` → `app`, no cycles between features
-  (`src/architecture.test.ts`).
+  (`src/__tests__/architecture.test.ts`).
 - Python: `module/control` imports upstream ALAS; upstream never imports `module/control`.
 
 ## Where to make a change

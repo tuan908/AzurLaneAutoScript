@@ -4,9 +4,9 @@ import { afterEach, expect, it, vi } from "vitest";
 import { instanceService } from "@/api/client";
 import { deferred, instanceFixture } from "@/api/test-fixtures";
 
-import { logStore } from "../logs/log-store";
-import { createDashboardSync } from "./dashboard-sync";
-import { startEventStream } from "./event-stream";
+import { logStore } from "../../logs/log-store";
+import { createDashboardSync } from "../dashboard-sync";
+import { startEventStream } from "../event-stream";
 
 const resync = { event: "resync", data: '{"streamId":"server"}' };
 const backlog = (seq: number) => ({

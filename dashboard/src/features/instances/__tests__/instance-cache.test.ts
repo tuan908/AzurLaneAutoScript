@@ -10,7 +10,7 @@ import {
   instanceGeneration,
   instanceKey,
   instanceOptions,
-} from "./instance-cache";
+} from "../instance-cache";
 
 afterEach(() => vi.restoreAllMocks());
 

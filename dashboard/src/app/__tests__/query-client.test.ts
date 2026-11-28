@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { queryKeys } from "@/api/query-keys";
 
-import { createQueryClient } from "./query-client";
+import { createQueryClient } from "../query-client";
 
 const seeded: QueryKey[] = [
   queryKeys.instances,

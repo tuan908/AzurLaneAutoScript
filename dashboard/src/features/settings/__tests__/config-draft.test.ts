@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { changeDraft, draftValue } from "./config-draft";
+import { changeDraft, draftValue } from "../config-draft";
 const field = { path: "x", type: "input" } as const;
 describe("config draft", () => {
   it("keeps a frozen baseline across server refreshes", () => {

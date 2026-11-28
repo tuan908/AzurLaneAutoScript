@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import scheduler from "../../../../tests/control/fixtures/scheduler_log.json";
-import { parseCompletion, recentCompletions } from "./completions";
+import scheduler from "../../../../../tests/control/fixtures/scheduler_log.json";
+import { parseCompletion, recentCompletions } from "../completions";
 
 const line = (seq: number, text: string) => ({ seq, text });
 

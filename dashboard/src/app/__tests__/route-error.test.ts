@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isStaleBuild } from "./route-error";
+import { isStaleBuild } from "../route-error";
 
 describe("isStaleBuild", () => {
   it("recognises a missing lazy view in every browser engine", () => {

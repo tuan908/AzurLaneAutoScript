@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { splitHelp } from "./help";
+import { splitHelp } from "../help";
 
 describe("splitHelp", () => {
   it("keeps short single-line help whole", () => {

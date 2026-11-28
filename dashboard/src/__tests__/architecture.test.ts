@@ -5,6 +5,7 @@
 //   features one folder per feature. May import api, shared and other features, without cycles.
 //   app      shell, routing, wiring. May import everything; nothing imports it.
 //
+// Tests live in a __tests__ folder beside the code they test.
 // Plus two single owners: the network belongs to api/http-client.ts, browser storage to
 // shared/storage.ts (and the session-only login token in api/client.ts). Services in
 // api/services/ go through the HttpClient that api/client.ts configures.
@@ -13,7 +14,7 @@ import { dirname, join, relative, resolve } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-const SRC = resolve(__dirname);
+const SRC = resolve(__dirname, ".."); // this file is in src/__tests__
 const LAYERS = ["api", "shared", "features", "app"] as const;
 type Layer = (typeof LAYERS)[number];
 const MAY_IMPORT: Record<Layer, Layer[]> = {
@@ -95,6 +96,13 @@ describe("dashboard architecture", () => {
     expect(
       usesOutside(/\bfetch\(|new EventSource\b|new WebSocket\b/, ["api/http-client.ts"]),
     ).toEqual([]);
+  });
+
+  it("keeps every test in a __tests__ folder beside the code it tests", () => {
+    const misplaced = files(SRC)
+      .filter((f) => /\.test\.tsx?$/.test(f) && !f.split(/[\\/]/).includes("__tests__"))
+      .map((f) => relative(SRC, f));
+    expect(misplaced).toEqual([]);
   });
 
   it("only shared/storage.ts (and the token in api/client.ts) uses browser storage", () => {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 
-import { HttpClient } from "./http-client";
+import { HttpClient } from "../http-client";
 import {
   isTimeout,
   newRequestId,
@@ -12,7 +12,7 @@ import {
   TIMEOUT_MS,
   TimeoutInterceptor,
   type RetryOptions,
-} from "./http-interceptors";
+} from "../http-interceptors";
 
 const Ok = z.object({ ok: z.boolean() });
 const ok = () => Response.json({ ok: true });

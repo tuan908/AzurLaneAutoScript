@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 
-import { HttpClient } from "./http-client";
+import { HttpClient } from "../http-client";
 import {
   ConsoleObservationHandler,
   HttpMetrics,
   type HttpObservation,
   type ObservationHandler,
-} from "./http-observation";
+} from "../http-observation";
 
 const Ok = z.object({ ok: z.boolean() });
 

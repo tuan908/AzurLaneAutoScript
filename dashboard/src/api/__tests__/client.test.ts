@@ -7,8 +7,8 @@ import {
   healthService,
   httpMetrics,
   instanceService,
-} from "./client";
-import { instanceFixture } from "./test-fixtures";
+} from "../client";
+import { instanceFixture } from "../test-fixtures";
 
 afterEach(() => {
   vi.unstubAllGlobals();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseLogLine } from "./log-format";
+import { parseLogLine } from "../log-format";
 
 describe("parseLogLine", () => {
   it("reads the live console format with either separator", () => {

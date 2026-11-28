@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lineSeverities } from "./log-severity";
+import { lineSeverities } from "../log-severity";
 
 const lines = (...texts: string[]) => texts.map((text, i) => ({ seq: i + 1, text }));
 

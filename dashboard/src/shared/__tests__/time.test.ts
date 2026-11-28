@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatAlasTime, formatDuration, parseTime, untilNextRun } from "./time";
+import { formatAlasTime, formatDuration, parseTime, untilNextRun } from "../time";
 
 describe("formatDuration", () => {
   it("picks the two largest units", () => {

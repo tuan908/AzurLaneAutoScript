@@ -27,7 +27,7 @@ Option 3. `openapi.json` is edited by hand and is the only definition of the con
   validator cannot silently ignore a new feature. `TestRoutesMatchOpenAPI` keeps the route
   set equal.
 - Dashboard: `src/api/generated.ts` is generated from the document (`bun run gen:api`), and
-  `src/api/schemas.test.ts` keeps the zod schemas assignable to those types.
+  `src/api/__tests__/schemas.test.ts` keeps the zod schemas assignable to those types.
 
 ## Consequences
 

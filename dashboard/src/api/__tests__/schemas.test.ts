@@ -3,9 +3,9 @@ import type * as z from "zod";
 
 import { instanceFixture } from "@/api/test-fixtures";
 
-import names from "../../../tests/control/fixtures/profile_names.json";
-import contract from "../../openapi.json";
-import type { components } from "./generated";
+import names from "../../../../tests/control/fixtures/profile_names.json";
+import contract from "../../../openapi.json";
+import type { components } from "../generated";
 import {
   ConfigAppliedSchema,
   ConfigDocSchema,
@@ -25,7 +25,7 @@ import {
   ProfileNameSchema,
   RecoverySnapshotSchema,
   TasksSchema,
-} from "./schemas";
+} from "../schemas";
 
 type Api = components["schemas"];
 type Out<S extends z.ZodType> = z.output<S>;

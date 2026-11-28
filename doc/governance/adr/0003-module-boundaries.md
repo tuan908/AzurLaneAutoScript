@@ -10,7 +10,7 @@ against it. A new edge is a deliberate change to the test, not an accident.
 - `alasd` (`cmd/alasd/architecture_test.go`): `proc`, `timeutil` → `worker` → `sidecar` →
   `instances` → `health` → `api` → `cmd/alasd`, with the exact allowed edges listed. A new
   package without rules fails the test. Go forbids cycles by itself.
-- Dashboard (`src/architecture.test.ts`): layers `api` → `shared` → `features` → `app`, each
+- Dashboard (`src/__tests__/architecture.test.ts`): layers `api` → `shared` → `features` → `app`, each
   importing only the layers before it; features may use each other but never in a cycle.
 - Python worker and sidecar (`module/control`) talk to `alasd` only through the protocol
   checked in ADR 0002 and the round 2 tests; they import upstream ALAS, never the reverse.

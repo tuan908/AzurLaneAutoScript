@@ -7,7 +7,7 @@ import {
   HttpStatus,
   UriBuilder,
   type ClientHttpRequestInterceptor,
-} from "./http-client";
+} from "../http-client";
 
 const Ok = z.object({ ok: z.boolean() });
 

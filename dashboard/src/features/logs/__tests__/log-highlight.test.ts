@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
-import { LogText } from "./log-highlight";
+import { LogText } from "../log-highlight";
 
 const html = (text: string) => renderToStaticMarkup(createElement(LogText, { text }));
 const plain = (markup: string) => markup.replace(/<[^>]+>/g, "").replaceAll("&quot;", '"');

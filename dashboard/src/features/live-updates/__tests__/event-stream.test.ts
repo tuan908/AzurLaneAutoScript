@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { EventDecoder, startEventStream } from "./event-stream";
+import { EventDecoder, startEventStream } from "../event-stream";
 
 describe("SSE framing", () => {
   it("handles chunk boundaries, CRLF and multiline data", () => {

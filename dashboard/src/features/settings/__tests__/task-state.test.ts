@@ -10,7 +10,7 @@ import {
   parseNextRun,
   schedulerOf,
   slotsOf,
-} from "./task-state";
+} from "../task-state";
 
 const field = (over: Partial<ConfigField>): ConfigField => ({
   path: "Exercise.Exercise.Mode",

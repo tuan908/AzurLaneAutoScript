@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseEvent } from "./event-protocol";
+import { parseEvent } from "../event-protocol";
 describe("SSE boundary", () => {
   it("accepts valid resync and logs", () => {
     expect(parseEvent("resync", '{"streamId":"a"}')).toEqual({

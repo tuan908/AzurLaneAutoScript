@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { LogStore } from "./log-store";
+import { LogStore } from "../log-store";
 
 const lines = (from: number, to: number) =>
   Array.from({ length: to - from + 1 }, (_, i) => ({
