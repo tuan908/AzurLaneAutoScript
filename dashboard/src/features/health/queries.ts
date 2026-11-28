@@ -1,12 +1,12 @@
 import { queryOptions } from "@tanstack/react-query";
 
-import { api } from "@/api/client";
+import { healthService, recoveryService } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
 
 export const healthQuery = () =>
   queryOptions({
     queryKey: queryKeys.health,
-    queryFn: ({ signal }) => api.health(signal),
+    queryFn: ({ signal }) => healthService.health(signal),
     staleTime: 10_000,
     refetchInterval: 15_000,
   });
@@ -14,7 +14,7 @@ export const healthQuery = () =>
 export const healthDetailsQuery = () =>
   queryOptions({
     queryKey: queryKeys.healthDetails,
-    queryFn: ({ signal }) => api.healthDetails(signal),
+    queryFn: ({ signal }) => healthService.details(signal),
     staleTime: 5_000,
     refetchInterval: 10_000,
   });
@@ -22,7 +22,7 @@ export const healthDetailsQuery = () =>
 export const recoveryQuery = () =>
   queryOptions({
     queryKey: queryKeys.recovery,
-    queryFn: ({ signal }) => api.recovery(signal),
+    queryFn: ({ signal }) => recoveryService.snapshot(signal),
     staleTime: 5_000,
     refetchInterval: 10_000,
   });

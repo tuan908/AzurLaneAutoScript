@@ -3,7 +3,12 @@ import { Input } from "@ui-sdk/react/input";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { useState } from "react";
 
-import { api, type InstancePolicy, type InstanceStatus } from "@/api/client";
+import {
+  recoveryService,
+  type InstancePolicy,
+  type InstanceStatus,
+  type PolicyUpdate,
+} from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
 import { Banner } from "@/shared/ui/banner";
 import { Card } from "@/shared/ui/card";
@@ -26,11 +31,11 @@ export function RecoveryControls({ status }: { status: InstanceStatus }) {
   const update = useMutation({
     meta: { invalidates: [queryKeys.recovery, queryKeys.instances] },
     mutationFn: (changes: Partial<InstancePolicy>) =>
-      api.updatePolicy({ instances: { [status.id]: changes } }),
+      recoveryService.updatePolicy({ instances: { [status.id]: changes } }),
   });
   const updateGlobal = useMutation({
     meta: { invalidates: [queryKeys.recovery] },
-    mutationFn: api.updatePolicy,
+    mutationFn: (changes: PolicyUpdate) => recoveryService.updatePolicy(changes),
   });
 
   return (

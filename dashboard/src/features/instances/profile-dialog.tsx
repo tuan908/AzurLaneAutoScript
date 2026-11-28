@@ -9,7 +9,7 @@ import {
 import { Input } from "@ui-sdk/react/input";
 import { useState } from "react";
 
-import { api, type InstanceStatus } from "@/api/client";
+import { instanceService, type InstanceStatus } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
 import { ProfileNameSchema } from "@/api/schemas";
 import { Button } from "@/shared/ui/button";
@@ -32,7 +32,7 @@ export default function ProfileDialog({
   const create = useMutation({
     meta: { invalidates: [queryKeys.instances, queryKeys.health] },
     mutationFn: (id: string) =>
-      api.createProfile(id, source === "default" ? null : source.slice(8)),
+      instanceService.create(id, source === "default" ? null : source.slice(8)),
     onSuccess: (profile) => {
       applyInstanceUpdate(qc, profile);
       onCreate(profile.id);

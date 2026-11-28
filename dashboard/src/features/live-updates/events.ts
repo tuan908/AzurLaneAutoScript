@@ -1,7 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { useSyncExternalStore } from "react";
 
-import { openEvents } from "@/api/client";
+import { eventService } from "@/api/client";
 
 import { createDashboardSync } from "./dashboard-sync";
 import { startEventStream } from "./event-stream";
@@ -33,7 +33,7 @@ export function connectEvents(client: QueryClient): () => void {
     () => publish("connecting", snapshot.error),
   );
   const stop = startEventStream({
-    open: openEvents,
+    open: (signal: AbortSignal) => eventService.open(signal),
     onConnecting: () => {
       sync = createDashboardSync(
         client,

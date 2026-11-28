@@ -1,6 +1,6 @@
 import { queryOptions, type QueryClient } from "@tanstack/react-query";
 
-import { api, ApiError, type InstanceStatus } from "@/api/client";
+import { instanceService, ApiError, type InstanceStatus } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
 
 export const instanceKey = queryKeys.instances;
@@ -37,7 +37,7 @@ export async function beginInstanceGeneration(
 export function instanceOptions(client: QueryClient) {
   return queryOptions({
     queryKey: instanceKey,
-    queryFn: ({ signal }) => api.instances(signal),
+    queryFn: ({ signal }) => instanceService.list(signal),
     staleTime: 5_000,
     refetchInterval: 30_000,
     retry: (count, error) => !(error instanceof ApiError && error.status === 401) && count < 1,

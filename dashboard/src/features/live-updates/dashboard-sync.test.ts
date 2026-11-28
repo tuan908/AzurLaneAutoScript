@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { api } from "@/api/client";
+import { instanceService } from "@/api/client";
 import { deferred, instanceFixture } from "@/api/test-fixtures";
 
 import { logStore } from "../logs/log-store";
@@ -20,8 +20,10 @@ afterEach(() => {
 });
 
 it("recovers missed logs on a new connection before reporting Live", async () => {
-  vi.spyOn(api, "instances").mockResolvedValue([instanceFixture()]);
-  vi.spyOn(api, "logs").mockResolvedValueOnce(backlog(1)).mockResolvedValueOnce(backlog(2));
+  vi.spyOn(instanceService, "list").mockResolvedValue([instanceFixture()]);
+  vi.spyOn(instanceService, "logs")
+    .mockResolvedValueOnce(backlog(1))
+    .mockResolvedValueOnce(backlog(2));
   const seen: number[] = [];
   const synced = deferred<void>();
   const onReady = () => {
@@ -55,12 +57,12 @@ it("recovers missed logs on a new connection before reporting Live", async () =>
 });
 
 it("does not publish a partial backlog and can recover on retry", async () => {
-  vi.spyOn(api, "instances").mockResolvedValue([
+  vi.spyOn(instanceService, "list").mockResolvedValue([
     instanceFixture(),
     instanceFixture({ id: "other" }),
   ]);
   const logs = vi
-    .spyOn(api, "logs")
+    .spyOn(instanceService, "logs")
     .mockResolvedValueOnce(backlog(1))
     .mockRejectedValueOnce(new Error("backlog failed"));
   const ready = vi.fn();
@@ -76,10 +78,10 @@ it("does not publish a partial backlog and can recover on retry", async () => {
 });
 
 it("does not apply a backlog that finishes after cancellation", async () => {
-  vi.spyOn(api, "instances").mockResolvedValue([instanceFixture()]);
+  vi.spyOn(instanceService, "list").mockResolvedValue([instanceFixture()]);
   const response = deferred<ReturnType<typeof backlog>>();
   const requested = deferred<void>();
-  vi.spyOn(api, "logs").mockImplementation(() => {
+  vi.spyOn(instanceService, "logs").mockImplementation(() => {
     requested.resolve();
     return response.promise;
   });

@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import { api } from "@/api/client";
+import { instanceService, type LogLine } from "@/api/client";
 
 import {
   applyInstanceUpdate,
@@ -42,7 +42,7 @@ export function createDashboardSync(
       // Limit concurrent backlog requests; publish only after every request succeeds.
       const backlogs: {
         id: string;
-        lines: Awaited<ReturnType<typeof api.logs>>["lines"];
+        lines: LogLine[];
       }[] = [];
       for (let i = 0; i < instances.length; i += 4) {
         signal.throwIfAborted();
@@ -50,7 +50,7 @@ export function createDashboardSync(
           ...(await Promise.all(
             instances.slice(i, i + 4).map(async (instance) => ({
               id: instance.id,
-              lines: (await api.logs(instance.id, 0, LOG_LIMIT, signal)).lines,
+              lines: (await instanceService.logs(instance.id, 0, LOG_LIMIT, signal)).lines,
             })),
           )),
         );

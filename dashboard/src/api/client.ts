@@ -1,22 +1,15 @@
-import * as z from "zod";
+// The API's composition root: one configured HttpClient and the services built on it.
+// Features import the service instances from here; the HTTP machinery is api/http-client.ts.
+import { ApiError, asRecord, BearerTokenInterceptor, HttpClient, HttpStatus } from "./http-client";
+import { ApiErrorBodySchema } from "./schemas";
+import { ConfigService } from "./services/config-service";
+import { EventService } from "./services/event-service";
+import { HealthService } from "./services/health-service";
+import { InstanceService } from "./services/instance-service";
+import { RecoveryService } from "./services/recovery-service";
 
-import {
-  ApiErrorBodySchema,
-  ConfigAppliedSchema,
-  ConfigDocSchema,
-  ConfigSchemaSchema,
-  HealthDetailsSchema,
-  HealthSchema,
-  InstancesSchema,
-  InstanceStatusSchema,
-  LogChunkSchema,
-  PolicyAppliedSchema,
-  RecoverySnapshotSchema,
-  TasksSchema,
-  type ConfigValue,
-  type PolicyUpdate,
-} from "./schemas";
-
+export { ApiError } from "./http-client";
+export type { InstanceAction } from "./services/instance-service";
 export type {
   ConfigField,
   ConfigSchema,
@@ -25,22 +18,12 @@ export type {
   InstancePolicy,
   InstanceStatus,
   LogLine,
+  PolicyUpdate,
   Task,
 } from "./schemas";
 
 export const API = "/api/v1";
 const TOKEN_KEY = "alas.token";
-
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-    public body: Record<string, unknown> = {},
-  ) {
-    super(message);
-  }
-}
 
 export function getToken(): string {
   try {
@@ -61,95 +44,34 @@ export function setToken(token: string) {
 
 let memoryToken = "";
 
-function currentToken() {
-  return getToken() || memoryToken;
-}
-
-async function request<S extends z.ZodType>(
-  path: string,
-  schema: S,
-  method: "GET" | "POST" | "PATCH" = "GET",
-  json?: unknown,
-  signal?: AbortSignal,
-): Promise<z.output<S>> {
-  const token = currentToken();
-  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-  if (json !== undefined) headers["Content-Type"] = "application/json";
-  const res = await fetch(API + path, {
-    method,
-    headers,
-    ...(signal ? { signal } : {}),
-    ...(json === undefined ? {} : { body: JSON.stringify(json) }),
-  });
-  const body: unknown = await res.json().catch((error: unknown) => {
-    if (res.ok || signal?.aborted) throw error;
+/** alasd answers errors with `{ error: { code, message } }`; anything else is an http_error. */
+async function apiErrorHandler(
+  request: { signal?: AbortSignal },
+  response: Response,
+): Promise<never> {
+  const body: unknown = await response.json().catch((error: unknown) => {
+    if (request.signal?.aborted) throw error;
     return {};
   });
-  if (!res.ok) {
-    const parsed = ApiErrorBodySchema.safeParse(body);
-    const record =
-      typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
-    throw parsed.success
-      ? new ApiError(res.status, parsed.data.error.code, parsed.data.error.message, record)
-      : new ApiError(res.status, "http_error", res.statusText, record);
-  }
-  const parsed = schema.safeParse(body);
-  if (!parsed.success) {
-    throw new ApiError(
-      res.status,
-      "invalid_response",
-      `Unexpected response from ${method} ${path}:\n${z.prettifyError(parsed.error)}`,
-      { issues: parsed.error.issues },
-    );
-  }
-  return parsed.data;
+  const parsed = ApiErrorBodySchema.safeParse(body);
+  throw parsed.success
+    ? new ApiError(
+        response.status,
+        parsed.data.error.code,
+        parsed.data.error.message,
+        asRecord(body),
+      )
+    : new ApiError(response.status, "http_error", response.statusText, asRecord(body));
 }
 
-const instancePath = (id: string) => `/instances/${encodeURIComponent(id)}`;
+export const httpClient = HttpClient.builder()
+  .baseUrl(API)
+  .requestInterceptor(new BearerTokenInterceptor(() => getToken() || memoryToken))
+  .defaultStatusHandler(HttpStatus.isError, apiErrorHandler)
+  .build();
 
-export const api = {
-  health: (signal?: AbortSignal) => request("/health", HealthSchema, "GET", undefined, signal),
-  healthDetails: (signal?: AbortSignal) =>
-    request("/health/details", HealthDetailsSchema, "GET", undefined, signal),
-  instances: (signal?: AbortSignal) =>
-    request("/instances", InstancesSchema, "GET", undefined, signal).then((r) => r.instances),
-  instance: (id: string) => request(instancePath(id), InstanceStatusSchema),
-  createProfile: (id: string, source: string | null) =>
-    request("/instances", InstanceStatusSchema, "POST", { id, source }),
-  tasks: (id: string, signal?: AbortSignal) =>
-    request(`${instancePath(id)}/tasks`, TasksSchema, "GET", undefined, signal),
-  logs: (id: string, after = 0, limit = 2000, signal?: AbortSignal) =>
-    request(
-      `${instancePath(id)}/logs?after=${after}&limit=${limit}`,
-      LogChunkSchema,
-      "GET",
-      undefined,
-      signal,
-    ),
-  command: (id: string, action: "start" | "stop" | "restart") =>
-    request(`${instancePath(id)}/${action}`, InstanceStatusSchema, "POST"),
-  configSchema: (id: string, lang: string, signal?: AbortSignal) =>
-    request(
-      `${instancePath(id)}/config/schema?lang=${encodeURIComponent(lang)}`,
-      ConfigSchemaSchema,
-      "GET",
-      undefined,
-      signal,
-    ),
-  config: (id: string, signal?: AbortSignal) =>
-    request(`${instancePath(id)}/config`, ConfigDocSchema, "GET", undefined, signal),
-  recovery: (signal?: AbortSignal) =>
-    request("/recovery", RecoverySnapshotSchema, "GET", undefined, signal),
-  updatePolicy: (changes: PolicyUpdate) =>
-    request("/recovery/policy", PolicyAppliedSchema, "PATCH", changes),
-  updateConfig: (id: string, revision: string, changes: Record<string, ConfigValue>) =>
-    request(`${instancePath(id)}/config`, ConfigAppliedSchema, "PATCH", { revision, changes }),
-};
-
-export function openEvents(signal: AbortSignal): Promise<Response> {
-  const token = currentToken();
-  return fetch(`${API}/events`, {
-    signal,
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
-}
+export const healthService = new HealthService(httpClient);
+export const instanceService = new InstanceService(httpClient);
+export const configService = new ConfigService(httpClient);
+export const recoveryService = new RecoveryService(httpClient);
+export const eventService = new EventService(httpClient);

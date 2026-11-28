@@ -1,7 +1,7 @@
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@ui-sdk/react/toast";
 
-import { api } from "@/api/client";
+import { instanceService } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
 
 import { applyInstanceUpdate, instanceGeneration } from "./instance-cache";
@@ -27,7 +27,7 @@ export function useInstanceCommand(id: string) {
     mutationFn: async ({ action, epoch }: { action: Action; epoch: number }) => {
       if (epoch !== instanceGeneration(client))
         throw new Error("Server changed before command execution");
-      return api.command(id, action);
+      return instanceService.command(id, action);
     },
     onSuccess: (status, variables) => {
       applyInstanceUpdate(client, status, variables.epoch);

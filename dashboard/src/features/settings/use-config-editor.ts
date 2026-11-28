@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 
-import { ApiError, api, type ConfigField, type ConfigValue } from "@/api/client";
+import { ApiError, configService, type ConfigField, type ConfigValue } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
 
 import { changeDraft, draftValue, type Draft } from "./config-draft";
@@ -19,7 +19,7 @@ export function useConfigEditor(id: string) {
   const save = useMutation({
     meta: { invalidates: [queryKeys.config(id), queryKeys.tasks(id)] },
     mutationFn: (submitted: Draft) =>
-      api.updateConfig(id, submitted.baseline.revision, submitted.edits),
+      configService.update(id, submitted.baseline.revision, submitted.edits),
     onSuccess: async (result) => {
       // Stay pending until the new revision is loaded, so no draft starts against the old one.
       // The global onSuccess already started this refetch; cancelRefetch: false joins it.

@@ -5,8 +5,9 @@
 //   features one folder per feature. May import api, shared and other features, without cycles.
 //   app      shell, routing, wiring. May import everything; nothing imports it.
 //
-// Plus two single owners: the network belongs to api/client.ts, browser storage to
-// shared/storage.ts (and the session-only login token in api/client.ts).
+// Plus two single owners: the network belongs to api/http-client.ts, browser storage to
+// shared/storage.ts (and the session-only login token in api/client.ts). Services in
+// api/services/ go through the HttpClient that api/client.ts configures.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 
@@ -90,10 +91,10 @@ describe("dashboard architecture", () => {
       .filter((f) => !owners.includes(relative(SRC, f)) && pattern.test(readFileSync(f, "utf8")))
       .map((f) => relative(SRC, f));
 
-  it("only api/client.ts talks to the network", () => {
-    expect(usesOutside(/\bfetch\(|new EventSource\b|new WebSocket\b/, ["api/client.ts"])).toEqual(
-      [],
-    );
+  it("only api/http-client.ts talks to the network", () => {
+    expect(
+      usesOutside(/\bfetch\(|new EventSource\b|new WebSocket\b/, ["api/http-client.ts"]),
+    ).toEqual([]);
   });
 
   it("only shared/storage.ts (and the token in api/client.ts) uses browser storage", () => {

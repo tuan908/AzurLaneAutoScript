@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { api, type InstanceStatus } from "@/api/client";
+import { instanceService, type InstanceStatus } from "@/api/client";
 import { deferred, instanceFixture } from "@/api/test-fixtures";
 
 import {
@@ -19,7 +19,7 @@ describe("instance reconciliation", () => {
   it("keeps an SSE revision ahead of a REST response that started earlier", async () => {
     const client = new QueryClient();
     const rest = deferred<InstanceStatus[]>();
-    vi.spyOn(api, "instances").mockReturnValue(rest.promise);
+    vi.spyOn(instanceService, "list").mockReturnValue(rest.promise);
     const snapshot = client.fetchQuery(instanceOptions(client));
     client.setQueryData(instanceKey, [status(10)]);
     applyInstanceUpdate(client, status(12));
@@ -30,7 +30,7 @@ describe("instance reconciliation", () => {
 
   it("preserves the displayed roster until the new generation has a snapshot", async () => {
     const client = new QueryClient();
-    const getInstances = vi.spyOn(api, "instances").mockResolvedValue([status(12)]);
+    const getInstances = vi.spyOn(instanceService, "list").mockResolvedValue([status(12)]);
     await beginInstanceGeneration(client, "old");
     await client.fetchQuery(instanceOptions(client));
     const epoch = instanceGeneration(client);
