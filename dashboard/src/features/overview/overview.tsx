@@ -1,89 +1,98 @@
 import { useQuery } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 
-import type { InstanceStatus } from "@/api/client";
+import type { InstancePolicy, InstanceStatus } from "@/api/client";
 import { useNow } from "@/shared/hooks/use-now";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
+import { DetailList } from "@/shared/ui/detail-list";
 import { Metric } from "@/shared/ui/metric";
 import { QueryContent } from "@/shared/ui/query-content";
 import { since } from "@/shared/utils/time";
 
-import { useDashboardRoute } from "../instances/navigation";
+import { useDashboardRoute, type Tab } from "../instances/navigation";
 import { healthTone } from "../instances/status";
 import { useWorkspaceStatus } from "../instances/workspace";
 import { LogPeek } from "../logs/log-preview";
 import { tasksQuery } from "../scheduler/queries";
 import { QueueList } from "../scheduler/queue-list";
 
+const UP_NEXT_COUNT = 7;
+
 export function Overview() {
   const status = useWorkspaceStatus();
   const { go } = useDashboardRoute();
-  const tasks = useQuery(tasksQuery(status.id));
-  const health = status.health;
-  const policy = health?.recovery.policy;
   return (
     <>
       <OverviewMetrics status={status} />
-
       <div className="grid gap-4 grid-cols-[repeat(auto-fit,minmax(min(320px,100%),1fr))] rail:min-h-80 rail:flex-1">
-        <Card
-          heading="Up next"
-          action={
-            <Button variant="ghost" size="small" onClick={() => go(status.id, "scheduler")}>
-              Full schedule
-            </Button>
-          }
-        >
-          <QueryContent query={tasks} label="task queue">
-            {(data) => (
-              <QueueList
-                items={[...data.pending, ...data.waiting].slice(0, 7)}
-                runningNow={data.running}
-                empty="No tasks are scheduled."
-              />
-            )}
-          </QueryContent>
-        </Card>
+        <UpNext instanceId={status.id} />
         <LogPeek id={status.id} onOpen={() => go(status.id, "logs")} />
       </div>
-
-      <Card
-        heading="Process"
-        action={
-          <Button variant="ghost" size="small" onClick={() => go(status.id, "health")}>
-            Health and recovery
-          </Button>
-        }
-      >
-        <dl className="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4.5 gap-y-2 text-body [&_dt]:text-subtle [&_dd]:wrap-anywhere">
-          <dt>Health</dt>
-          <dd>
-            {health
-              ? `${healthTone(status).label}${health.detail ? ` — ${health.detail}` : ""}`
-              : "Not checked yet"}
-          </dd>
-          <dt>Recovery</dt>
-          <dd>
-            {policy
-              ? [
-                  policy.autoRestart && "restart on crash",
-                  policy.restartOnStall && `restart after ${policy.stallMinutes} min stall`,
-                ]
-                  .filter(Boolean)
-                  .join(", ") || "off"
-              : "—"}
-          </dd>
-          <dt>Process ID</dt>
-          <dd className="font-code">{status.processId ?? "—"}</dd>
-          <dt>Started</dt>
-          <dd>{status.startedAt ? new Date(status.startedAt).toLocaleString() : "—"}</dd>
-          <dt>Stopped</dt>
-          <dd>{status.stoppedAt ? new Date(status.stoppedAt).toLocaleString() : "—"}</dd>
-          <dt>Exit code</dt>
-          <dd className="font-code">{status.exitCode ?? "—"}</dd>
-        </dl>
-      </Card>
+      <ProcessCard status={status} />
     </>
+  );
+}
+
+// A card's link to the tab that shows the rest
+function TabLink({ tab, children }: { tab: Tab; children: ReactNode }) {
+  const { id } = useWorkspaceStatus();
+  const { go } = useDashboardRoute();
+  return (
+    <Button variant="ghost" size="small" onClick={() => go(id, tab)}>
+      {children}
+    </Button>
+  );
+}
+
+function UpNext({ instanceId }: { instanceId: string }) {
+  const tasks = useQuery(tasksQuery(instanceId));
+  return (
+    <Card heading="Up next" action={<TabLink tab="scheduler">Full schedule</TabLink>}>
+      <QueryContent query={tasks} label="task queue">
+        {(data) => (
+          <QueueList
+            running={data.running}
+            upcoming={[...data.pending, ...data.waiting].slice(0, UP_NEXT_COUNT)}
+            empty="No tasks are scheduled."
+          />
+        )}
+      </QueryContent>
+    </Card>
+  );
+}
+
+const localTime = (iso: string | null | undefined) => (iso ? new Date(iso).toLocaleString() : "—");
+
+function recoverySummary(policy: InstancePolicy) {
+  const on = [
+    policy.autoRestart && "restart on crash",
+    policy.restartOnStall && `restart after ${policy.stallMinutes} min stall`,
+  ].filter(Boolean);
+  return on.join(", ") || "off";
+}
+
+function ProcessCard({ status }: { status: InstanceStatus }) {
+  const health = status.health;
+  const policy = health?.recovery.policy;
+  return (
+    <Card heading="Process" action={<TabLink tab="health">Health and recovery</TabLink>}>
+      <DetailList
+        details={[
+          {
+            label: "Health",
+            value: health
+              ? `${healthTone(status).label}${health.detail ? ` — ${health.detail}` : ""}`
+              : "Not checked yet",
+          },
+          { label: "Recovery", value: policy ? recoverySummary(policy) : "—" },
+          { label: "Process ID", value: status.processId ?? "—", code: true },
+          { label: "Started", value: localTime(status.startedAt) },
+          { label: "Stopped", value: localTime(status.stoppedAt) },
+          { label: "Exit code", value: status.exitCode ?? "—", code: true },
+        ]}
+      />
+    </Card>
   );
 }
 

@@ -6,8 +6,9 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@ui-sdk/react/dialog";
+import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { instanceService, type InstanceStatus } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
@@ -60,11 +61,12 @@ export default function ProfileDialog({
           Create a worker profile with default or copied settings.
         </DialogDescription>
         <form
-          className="grid gap-4 [&_label]:grid [&_label]:gap-1.5 [&_label]:text-xs [&_label]:font-semibold [&_label]:text-secondary **:data-[slot=input]:w-full **:data-[slot=select-trigger]:w-full"
+          className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
-            const fields = new FormData(event.currentTarget);
-            const name = ProfileNameSchema.safeParse(fields.get("name") ?? "");
+            const name = ProfileNameSchema.safeParse(
+              new FormData(event.currentTarget).get("name") ?? "",
+            );
             if (!name.success) {
               setNameError(name.error.issues[0]?.message ?? "Invalid profile name");
               return;
@@ -73,22 +75,18 @@ export default function ProfileDialog({
             create.mutate(name.data);
           }}
         >
-          <label htmlFor="profile-name">
-            Profile name{" "}
+          <DialogField label="Profile name" error={nameError}>
             <Input
-              id="profile-name"
               name="name"
               required
               maxLength={48}
-              aria-invalid={nameError ? true : undefined}
-              aria-describedby={nameError ? "profile-name-error" : undefined}
+              className="w-full"
               onValueChange={() => setNameError(null)}
             />
-          </label>
-          <div>
-            <label htmlFor="profile-source">Copy from</label>
+          </DialogField>
+          <DialogField label="Copy from">
             <Select
-              id="profile-source"
+              className="w-full"
               items={[
                 { value: DEFAULT_SOURCE, label: "Default settings" },
                 ...instances.map((s) => ({ value: s.id, label: s.id })),
@@ -96,7 +94,7 @@ export default function ProfileDialog({
               value={source}
               onValueChange={setSource}
             />
-          </div>
+          </DialogField>
           <div className="flex gap-2">
             <Button type="submit" variant="primary" size="small" disabled={create.isPending}>
               Create
@@ -113,11 +111,6 @@ export default function ProfileDialog({
               Cancel
             </Button>
           </div>
-          {nameError && (
-            <p id="profile-name-error" role="alert" className="text-bad text-xs">
-              {nameError}
-            </p>
-          )}
           {create.error && (
             <p role="alert" className="text-bad text-xs">
               {create.error.message}
@@ -126,5 +119,28 @@ export default function ProfileDialog({
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Field names its control and ties the error to it, so the parts need no ids
+function DialogField({
+  label,
+  error = null,
+  children,
+}: {
+  label: string;
+  error?: string | null;
+  children: ReactNode;
+}) {
+  return (
+    <Field {...(error ? { invalid: true } : {})} className="grid gap-1.5">
+      <FieldLabel className="text-xs font-semibold text-secondary">{label}</FieldLabel>
+      {children}
+      {error && (
+        <FieldError match role="alert" className="text-xs text-bad">
+          {error}
+        </FieldError>
+      )}
+    </Field>
   );
 }

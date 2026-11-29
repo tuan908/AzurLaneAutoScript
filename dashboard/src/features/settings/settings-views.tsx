@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import type { ConfigField, ConfigSchema, ConfigTask } from "@/api/client";
 import { Button } from "@/shared/ui/button";
 import { Card } from "@/shared/ui/card";
+import { EmptyState } from "@/shared/ui/empty-state";
 import { SectionLabel } from "@/shared/ui/section-label";
 
 import { MenuOverview, menuAbout } from "./menu-overview";
@@ -59,9 +60,9 @@ export function SearchView({ hits, changedOnly }: { hits: Hits; changedOnly: boo
       {(hits.strong.length > 0 || count === 0) && (
         <Card className="[&_h3]:mb-0.5">
           {count === 0 && (
-            <div className="py-4.5 text-center text-body text-subtle">
+            <EmptyState>
               {changedOnly ? "No setting differs from its default." : "No setting matches."}
-            </div>
+            </EmptyState>
           )}
           <HitList hits={hits.strong} />
         </Card>

@@ -16,7 +16,7 @@ export function LogPeek({ id, onOpen }: { id: string; onOpen: () => void }) {
   }, [last]);
   return (
     <section className="flex min-h-0 flex-col overflow-hidden rounded-alas border border-edge bg-terminal shadow-alas">
-      <div className="flex flex-wrap items-center gap-2 border-b border-terminal-bar-edge bg-terminal-bar px-2.5 py-2 text-terminal-dim [&_input:not([type=checkbox])]:w-55 [&_input:not([type=checkbox])]:min-h-7 [&_input:not([type=checkbox])]:border-terminal-field-edge [&_input:not([type=checkbox])]:bg-terminal-field [&_input:not([type=checkbox])]:text-control [&_input:not([type=checkbox])]:text-terminal-text [&_label]:inline-flex [&_label]:items-center [&_label]:gap-1.5 [&_label]:text-xs max-phone:[&_input:not([type=checkbox])]:w-full">
+      <div className="flex items-center gap-2 border-b border-terminal-bar-edge bg-terminal-bar px-2.5 py-2 text-terminal-dim">
         <span>Live log</span>
         <Button
           size="small"

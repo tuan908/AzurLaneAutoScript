@@ -35,3 +35,12 @@ export function statusLine(s: InstanceStatus, now: number): string {
       return s.stoppedAt ? `Stopped ${since(s.stoppedAt, now)} ago` : "Press Start to run tasks";
   }
 }
+
+// A short word for what needs attention, shown beside the name in the instance rail
+export function attentionFlag(s: InstanceStatus): string | null {
+  if (s.health?.recovery.gaveUp) return "gave up";
+  if (s.health?.state === "human_takeover") return "needs you";
+  if (s.health?.state === "stalled") return "stalled";
+  if (s.unmanaged) return "external";
+  return null;
+}

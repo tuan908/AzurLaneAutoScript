@@ -31,7 +31,7 @@ import { THEMES, type Theme } from "@/shared/utils/theme";
 import { TAB_LABELS, TABS, useDashboardRoute } from "../instances/navigation";
 import { useInstances } from "../instances/queries";
 import { healthTone } from "../instances/status";
-import { useInstanceCommand } from "../instances/use-instance-command";
+import { useWorkerControls } from "../instances/use-instance-command";
 import { useLang } from "../settings/lang";
 import { configSchemaQuery } from "../settings/queries";
 
@@ -243,13 +243,7 @@ const WORKER_ACTIONS = {
 } as const;
 
 function WorkerItems({ status }: { status: InstanceStatus }) {
-  const command = useInstanceCommand(status.id);
-  const busy =
-    status.unmanaged ||
-    command.isPending ||
-    status.state === "starting" ||
-    status.state === "stopping";
-  const alive = status.state === "running" || status.state === "starting";
+  const { command, busy, alive } = useWorkerControls(status);
   const actions = alive ? (["stop", "restart"] as const) : (["start", "restart"] as const);
   return actions.map((action) => (
     <Item

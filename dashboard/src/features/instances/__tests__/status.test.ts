@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { InstanceStatus } from "@/api/client";
 import { instanceFixture as make } from "@/api/test-fixtures";
 
-import { healthTone, statusLine } from "../status";
+import { attentionFlag, healthTone, statusLine } from "../status";
+import { workspaceBanners } from "../workspace-banners";
 
 type Health = NonNullable<InstanceStatus["health"]>;
 const health = (state: Health["state"], gaveUp = false): Health => ({
@@ -65,5 +66,38 @@ describe("statusLine", () => {
       "Worker exited with code 1",
     );
     expect(statusLine(make({ state: "stopped" }), 0)).toBe("Press Start to run tasks");
+  });
+});
+
+describe("attentionFlag", () => {
+  it("names the most urgent problem, or nothing", () => {
+    expect(attentionFlag(make({ health: health("human_takeover", true) }))).toBe("gave up");
+    expect(attentionFlag(make({ health: health("stalled"), unmanaged: true }))).toBe("stalled");
+    expect(attentionFlag(make({ unmanaged: true }))).toBe("external");
+    expect(attentionFlag(make({ health: health("ok") }))).toBeNull();
+  });
+});
+
+const titles = (...args: Parameters<typeof workspaceBanners>) =>
+  workspaceBanners(...args).map((b) => b.title);
+
+describe("workspaceBanners", () => {
+  it("shows a failed command and an outside worker beside the worker's one problem", () => {
+    const status = make({ unmanaged: true, health: health("human_takeover", true) });
+    expect(titles(status, new Error("nope"), null)).toEqual([
+      "Command failed",
+      "Started outside this server",
+      "Alas needs you",
+    ]);
+  });
+
+  it("counts down to the next restart without announcing every tick", () => {
+    const [banner] = workspaceBanners(make({ health: health("crashed") }), null, "in 30s");
+    expect(banner).toMatchObject({ title: "Crashed — restarting automatically", announce: false });
+    expect(banner?.body).toMatch(/^Next attempt in 30s\./);
+  });
+
+  it("shows nothing for a healthy worker", () => {
+    expect(titles(make({ health: health("ok") }), null, null)).toEqual([]);
   });
 });

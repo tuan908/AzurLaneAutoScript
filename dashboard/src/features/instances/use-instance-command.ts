@@ -1,7 +1,7 @@
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@ui-sdk/react/toast";
 
-import { instanceService } from "@/api/client";
+import { instanceService, type InstanceStatus } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
 
 import { applyInstanceUpdate, instanceGeneration } from "./instance-cache";
@@ -49,4 +49,20 @@ export function useInstanceCommand(id: string) {
       mutation.mutate({ action, epoch: instanceGeneration(client) });
     },
   };
+}
+
+export function isAlive(status: InstanceStatus) {
+  return status.state === "running" || status.state === "starting";
+}
+
+// The worker's command, and whether a command can be sent now: never to a worker this server
+// does not own, while one is in flight, or while the worker is changing state
+export function useWorkerControls(status: InstanceStatus) {
+  const command = useInstanceCommand(status.id);
+  const busy =
+    status.unmanaged ||
+    command.isPending ||
+    status.state === "starting" ||
+    status.state === "stopping";
+  return { command, busy, alive: isAlive(status) };
 }

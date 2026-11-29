@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { healthService } from "@/api/client";
 import { Card } from "@/shared/ui/card";
+import { DetailList } from "@/shared/ui/detail-list";
 import { QueryContent } from "@/shared/ui/query-content";
 import { ToneDot } from "@/shared/ui/status-badge";
 
@@ -51,22 +52,16 @@ function CheckList({ checks }: { checks: Check[] }) {
   );
 }
 
-const METRIC_LABELS: [keyof Metrics, string][] = [
-  ["workerRestarts", "Automatic restarts"],
-  ["taskSuccesses", "Tasks succeeded"],
-  ["taskFailures", "Tasks failed"],
-  ["sseConnections", "Live connections opened"],
-];
-
 function ServerMetrics({ metrics }: { metrics: Metrics }) {
   return (
-    <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4.5 gap-y-2 text-body">
-      {METRIC_LABELS.map(([key, label]) => (
-        <div key={key} className="contents">
-          <dt className="text-subtle">{label}</dt>
-          <dd className="wrap-anywhere">{metrics[key]}</dd>
-        </div>
-      ))}
-    </dl>
+    <DetailList
+      className="mt-3"
+      details={[
+        { label: "Automatic restarts", value: metrics.workerRestarts },
+        { label: "Tasks succeeded", value: metrics.taskSuccesses },
+        { label: "Tasks failed", value: metrics.taskFailures },
+        { label: "Live connections opened", value: metrics.sseConnections },
+      ]}
+    />
   );
 }

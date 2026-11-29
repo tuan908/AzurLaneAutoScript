@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import type { recoveryService } from "@/api/client";
 import { Card } from "@/shared/ui/card";
+import { EmptyState } from "@/shared/ui/empty-state";
 import { QueryContent } from "@/shared/ui/query-content";
 import { ToneDot } from "@/shared/ui/status-badge";
 
@@ -34,12 +35,7 @@ export function RecoveryHistory({ instanceId }: { instanceId: string }) {
 }
 
 function Timeline({ entries }: { entries: Entry[] }) {
-  if (entries.length === 0)
-    return (
-      <div className="py-4.5 text-center text-body text-subtle">
-        No recovery actions for this instance.
-      </div>
-    );
+  if (entries.length === 0) return <EmptyState>No recovery actions for this instance.</EmptyState>;
   return (
     <ol className="flex flex-col">
       {entries.map((entry) => (
