@@ -13,17 +13,19 @@ export function QueryNotice({ query, label }: { query: QueryState<unknown>; labe
   if (query.isError) {
     const stale = query.data !== undefined;
     return (
-      <Banner tone={stale ? "warn" : "bad"}>
-        <div className="flex flex-wrap items-center gap-2">
-          <span title={query.error?.message}>
-            {stale
-              ? `Showing stale ${label}. The latest request failed.`
-              : `Could not load ${label}.`}
-          </span>
+      <Banner
+        tone={stale ? "warn" : "bad"}
+        action={
           <Button size="small" disabled={query.isFetching} onClick={() => void query.refetch()}>
             Retry {label}
           </Button>
-        </div>
+        }
+      >
+        <span title={query.error?.message}>
+          {stale
+            ? `Showing stale ${label}. The latest request failed.`
+            : `Could not load ${label}.`}
+        </span>
       </Banner>
     );
   }

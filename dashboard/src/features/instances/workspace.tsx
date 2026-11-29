@@ -48,7 +48,7 @@ function Title() {
   return (
     <>
       <h2 className="min-w-0 text-2xl font-bold tracking-tight wrap-anywhere">{status.id}</h2>
-      <StatusBadge tone={tone.tone} pulse={status.state === "running"} large>
+      <StatusBadge tone={tone.tone} size="large" live={status.state === "running"}>
         {tone.label}
       </StatusBadge>
     </>

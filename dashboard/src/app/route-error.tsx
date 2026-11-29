@@ -22,22 +22,24 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
   if (isStaleBuild(error)) {
     return (
       <div className="p-4">
-        <Banner tone="warn">
-          <div className="flex flex-wrap items-center gap-2">
-            <span>The dashboard was updated. Reload to use the new version.</span>
+        <Banner
+          tone="warn"
+          action={
             <Button size="small" onClick={() => window.location.reload()}>
               Reload
             </Button>
-          </div>
+          }
+        >
+          The dashboard was updated. Reload to use the new version.
         </Banner>
       </div>
     );
   }
   return (
     <div className="p-4">
-      <Banner tone="bad">
-        <div className="flex flex-wrap items-center gap-2">
-          <span>This view failed: {error instanceof Error ? error.message : String(error)}</span>
+      <Banner
+        tone="bad"
+        action={
           <Button
             size="small"
             onClick={() => {
@@ -47,7 +49,9 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
           >
             Try again
           </Button>
-        </div>
+        }
+      >
+        This view failed: {error instanceof Error ? error.message : String(error)}
       </Banner>
     </div>
   );

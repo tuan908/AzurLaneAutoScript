@@ -25,6 +25,7 @@ import { createContext, use, type ComponentProps, type ReactNode } from "react";
 
 import type { InstanceStatus } from "@/api/client";
 import { useControllableState, type ChangeDetails } from "@/shared/hooks/use-controllable-state";
+import { Icon } from "@/shared/ui/icon";
 import { ToneDot } from "@/shared/ui/status-badge";
 import { THEMES, type Theme } from "@/shared/utils/theme";
 
@@ -93,7 +94,7 @@ export function CommandPalette({ theme, onTheme, ...props }: CommandPaletteProps
           shortcut="mod+k"
           className="inline-flex h-7 min-h-0 items-center gap-2 rounded-full border border-edge bg-panel-2 px-2.5 text-control font-normal text-subtle hover:text-ink"
         >
-          <SearchIcon className="size-3.5" />
+          <Icon name="search" className="size-3.5" />
           Search…
           <DialogShortcut className="rounded border border-edge bg-panel px-1 font-code text-micro" />
         </DialogTrigger>
@@ -113,7 +114,7 @@ export function CommandPalette({ theme, onTheme, ...props }: CommandPaletteProps
             className="flex w-full max-w-none flex-col rounded-none border-0 bg-transparent shadow-none"
           >
             <div className="flex items-center gap-2.5 border-b border-edge px-3.5 has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-accent">
-              <SearchIcon className="size-4 shrink-0 text-subtle" />
+              <Icon name="search" className="text-subtle" />
               <CommandInput
                 aria-label="Search commands"
                 placeholder="Go to an instance, a view, or a setting…"
@@ -165,23 +166,6 @@ function Item(props: ComponentProps<typeof CommandItem>) {
         props,
       )}
     />
-  );
-}
-
-function SearchIcon({ className }: { className: string }) {
-  return (
-    <svg
-      className={className}
-      viewBox="0 0 16 16"
-      aria-hidden="true"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth={1.8}
-      strokeLinecap="round"
-    >
-      <circle cx="7" cy="7" r="4.5" />
-      <path d="m10.5 10.5 3 3" />
-    </svg>
   );
 }
 

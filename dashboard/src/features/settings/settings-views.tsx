@@ -58,7 +58,7 @@ export function SearchView({ hits, changedOnly }: { hits: Hits; changedOnly: boo
   return (
     <SettingsView title={title}>
       {(hits.strong.length > 0 || count === 0) && (
-        <Card className="[&_h3]:mb-0.5">
+        <Card>
           {count === 0 && (
             <EmptyState>
               {changedOnly ? "No setting differs from its default." : "No setting matches."}
@@ -68,7 +68,7 @@ export function SearchView({ hits, changedOnly }: { hits: Hits; changedOnly: boo
         </Card>
       )}
       {hits.weak.length > 0 && (
-        <Card heading="Mentioned in help or options" className="[&_h3]:mb-0.5">
+        <Card heading="Mentioned in help or options">
           <HitList hits={hits.weak} />
         </Card>
       )}
@@ -143,8 +143,10 @@ export function TaskView({ task, tasks }: { task: ConfigTask; tasks: ConfigTask[
 
 function GroupCard({ group }: { group: Group }) {
   return (
-    <Card className="@container scroll-mt-36 [&_h3]:mb-0.5">
-      <h3 id={`group-${group.id}`}>{group.name}</h3>
+    <Card className="@container scroll-mt-36">
+      <Card.Title id={`group-${group.id}`} className="mb-0.5">
+        {group.name}
+      </Card.Title>
       {group.help && <SettingHelp className="mb-1.5" text={group.help} about={group.name} />}
       <div className="mt-2 grid grid-cols-1 gap-x-8 @4xl:grid-cols-2">
         {group.fields.map((field) => (
