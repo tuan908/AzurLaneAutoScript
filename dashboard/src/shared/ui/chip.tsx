@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import { cn } from "./cn";
-import { toneDot } from "./status-badge";
+import { ToneDot } from "./status-badge";
 
 export function Chip({
   tone,
@@ -22,7 +22,7 @@ export function Chip({
         className,
       )}
     >
-      {tone && <span className={`inline-block size-2 shrink-0 rounded-full ${toneDot(tone)}`} />}
+      {tone && <ToneDot tone={tone} />}
       {children}
     </span>
   );

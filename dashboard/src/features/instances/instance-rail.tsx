@@ -6,7 +6,7 @@ import { useNow } from "@/shared/hooks/use-now";
 import { Button } from "@/shared/ui/button";
 import { Icon } from "@/shared/ui/icon";
 import { SectionLabel } from "@/shared/ui/section-label";
-import { toneDot } from "@/shared/ui/status-badge";
+import { ToneDot } from "@/shared/ui/status-badge";
 
 import { healthTone, statusLine } from "./status";
 
@@ -61,7 +61,7 @@ export function InstanceRail({
             onClick={() => onSelect(s.id)}
             aria-current={s.id === selected ? "true" : undefined}
           >
-            <span className={`inline-block size-2 shrink-0 rounded-full ${toneDot(tone.tone)}`} />
+            <ToneDot tone={tone.tone} />
             <span className="min-w-0 truncate font-semibold">{s.id}</span>
             {flag ? (
               <span

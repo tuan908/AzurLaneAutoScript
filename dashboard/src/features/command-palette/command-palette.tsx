@@ -25,7 +25,7 @@ import { createContext, use, type ComponentProps, type ReactNode } from "react";
 
 import type { InstanceStatus } from "@/api/client";
 import { useControllableState, type ChangeDetails } from "@/shared/hooks/use-controllable-state";
-import { toneDot } from "@/shared/ui/status-badge";
+import { ToneDot } from "@/shared/ui/status-badge";
 import { THEMES, type Theme } from "@/shared/utils/theme";
 
 import { TAB_LABELS, TABS, useDashboardRoute } from "../instances/navigation";
@@ -210,10 +210,7 @@ function InstancesGroup() {
             keywords={["instance", "profile"]}
             onSelect={() => go(instance.id)}
           >
-            <span
-              className={`size-2 shrink-0 rounded-full ${toneDot(tone.tone)}`}
-              aria-hidden="true"
-            />
+            <ToneDot tone={tone.tone} />
             <span className="min-w-0 flex-1 truncate">{instance.id}</span>
             <span className="text-micro text-subtle">{tone.label}</span>
           </Item>

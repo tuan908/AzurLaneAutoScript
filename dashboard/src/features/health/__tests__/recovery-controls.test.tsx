@@ -42,6 +42,15 @@ describe("RecoveryControls", () => {
     );
   });
 
+  it("names and describes each control from its option's text", async () => {
+    const { screen } = await renderControls();
+    const stall = screen.getByRole("spinbutton", { name: "Stall time (minutes)", exact: true });
+    await expect.element(stall).toHaveAccessibleDescription("0 turns stall detection off");
+    await expect
+      .element(screen.getByRole("switch", { name: "Restart when a task stalls" }))
+      .toHaveAccessibleDescription(/nothing was logged/);
+  });
+
   it("checks the stall time when the field is left, and saves a valid one", async () => {
     const { screen, update } = await renderControls();
     const stall = screen.getByRole("spinbutton", { name: /Stall time/ });

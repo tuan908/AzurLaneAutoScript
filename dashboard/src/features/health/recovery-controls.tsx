@@ -1,7 +1,4 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Input } from "@ui-sdk/react/input";
-import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
-import { useState } from "react";
 
 import {
   recoveryService,
@@ -14,19 +11,13 @@ import { MAX_RESTARTS_PER_HOUR, MAX_STALL_MINUTES } from "@/api/schemas";
 import { Banner } from "@/shared/ui/banner";
 import { Card } from "@/shared/ui/card";
 
-import { OptionRow } from "./option-row";
-import { firstIssue, MaxRestartsInput, StallMinutesInput } from "./policy-input";
+import { MaxRestartsInput, StallMinutesInput } from "./policy-input";
+import { NumberOption, SwitchOption } from "./policy-option";
 import { recoveryQuery } from "./queries";
 
 export function RecoveryControls({ status }: { status: InstanceStatus }) {
   const recovery = useQuery(recoveryQuery());
-  const [stallDraft, setStallDraft] = useState<string | null>(null);
-  const [inputError, setInputError] = useState<{ stall: string | null; max: string | null }>({
-    stall: null,
-    max: null,
-  });
   const policy = status.health?.recovery.policy;
-  const stallMinutes = stallDraft ?? String(policy?.stallMinutes ?? "");
   const global = recovery.data?.policy;
 
   const update = useMutation({
@@ -38,83 +29,35 @@ export function RecoveryControls({ status }: { status: InstanceStatus }) {
     meta: { invalidates: [queryKeys.recovery] },
     mutationFn: (changes: PolicyUpdate) => recoveryService.updatePolicy(changes),
   });
+  const error = update.error ?? updateGlobal.error;
 
   return (
     <Card heading={<>Recovery for {status.id}</>}>
       {policy ? (
         <>
-          <OptionRow>
-            <label htmlFor="r-auto">
-              Restart when the worker crashes
-              <span>
-                Never after a deliberate stop, a normal finish, an update or a human-takeover
-                request
-              </span>
-            </label>
-            <Switch
-              id="r-auto"
-              aria-label="Restart when the worker crashes"
-              checked={policy.autoRestart}
-              disabled={update.isPending}
-              onCheckedChange={(next, details) => {
-                details.cancel();
-                update.mutate({ autoRestart: next });
-              }}
-            >
-              <SwitchThumb />
-            </Switch>
-          </OptionRow>
-          <OptionRow>
-            <label htmlFor="r-stall">
-              Restart when a task stalls
-              <span>A task is running but nothing was logged for the stall time</span>
-            </label>
-            <Switch
-              id="r-stall"
-              aria-label="Restart when a task stalls"
-              checked={policy.restartOnStall}
-              disabled={update.isPending}
-              onCheckedChange={(next, details) => {
-                details.cancel();
-                update.mutate({ restartOnStall: next });
-              }}
-            >
-              <SwitchThumb />
-            </Switch>
-          </OptionRow>
-          <OptionRow>
-            <label htmlFor="r-stall-min">
-              Stall time (minutes)
-              <span>0 turns stall detection off</span>
-            </label>
-            <Input
-              id="r-stall-min"
-              type="number"
-              min={0}
-              max={MAX_STALL_MINUTES}
-              value={stallMinutes}
-              disabled={update.isPending}
-              onValueChange={setStallDraft}
-              aria-invalid={inputError.stall ? true : undefined}
-              aria-describedby={inputError.stall ? "r-stall-min-error" : undefined}
-              onBlur={() => {
-                const parsed = StallMinutesInput.safeParse(stallMinutes);
-                if (!parsed.success) {
-                  setInputError((old) => ({ ...old, stall: firstIssue(parsed.error) }));
-                  return;
-                }
-                setInputError((old) => ({ ...old, stall: null }));
-                if (parsed.data !== policy.stallMinutes)
-                  update.mutate({ stallMinutes: parsed.data });
-                setStallDraft(null);
-              }}
-            />
-            {inputError.stall && (
-              <p id="r-stall-min-error" role="alert" className="col-span-full text-xs text-bad">
-                {inputError.stall}
-              </p>
-            )}
-          </OptionRow>
+          <SwitchOption
+            label="Restart when the worker crashes"
+            description="Never after a deliberate stop, a normal finish, an update or a human-takeover request"
+            checked={policy.autoRestart}
+            disabled={update.isPending}
+            onChange={(autoRestart) => update.mutate({ autoRestart })}
+          />
+          <SwitchOption
+            label="Restart when a task stalls"
+            description="A task is running but nothing was logged for the stall time"
+            checked={policy.restartOnStall}
+            disabled={update.isPending}
+            onChange={(restartOnStall) => update.mutate({ restartOnStall })}
+          />
+          <NumberOption
+            label="Stall time (minutes)"
+            description="0 turns stall detection off"
+            value={policy.stallMinutes}
+            max={MAX_STALL_MINUTES}
+            schema={StallMinutesInput}
+            disabled={update.isPending}
+            onCommit={(stallMinutes) => update.mutate({ stallMinutes })}
+          />
         </>
       ) : (
         <p role="status" className="text-sm text-subtle">
@@ -122,42 +65,17 @@ export function RecoveryControls({ status }: { status: InstanceStatus }) {
         </p>
       )}
       {global && (
-        <OptionRow>
-          <label htmlFor="r-max">
-            Restarts per hour, all instances
-            <span>Waits {global.backoffSeconds.join("s, ")}s between attempts, then gives up</span>
-          </label>
-          <Input
-            id="r-max"
-            type="number"
-            min={0}
-            max={MAX_RESTARTS_PER_HOUR}
-            key={global.maxRestartsPerHour}
-            defaultValue={String(global.maxRestartsPerHour)}
-            disabled={updateGlobal.isPending || recovery.isError}
-            aria-invalid={inputError.max ? true : undefined}
-            aria-describedby={inputError.max ? "r-max-error" : undefined}
-            onBlur={(e) => {
-              const parsed = MaxRestartsInput.safeParse(e.target.value);
-              if (!parsed.success) {
-                setInputError((old) => ({ ...old, max: firstIssue(parsed.error) }));
-                return;
-              }
-              setInputError((old) => ({ ...old, max: null }));
-              if (parsed.data !== global.maxRestartsPerHour)
-                updateGlobal.mutate({ maxRestartsPerHour: parsed.data });
-            }}
-          />
-          {inputError.max && (
-            <p id="r-max-error" role="alert" className="col-span-full text-xs text-bad">
-              {inputError.max}
-            </p>
-          )}
-        </OptionRow>
+        <NumberOption
+          label="Restarts per hour, all instances"
+          description={`Waits ${global.backoffSeconds.join("s, ")}s between attempts, then gives up`}
+          value={global.maxRestartsPerHour}
+          max={MAX_RESTARTS_PER_HOUR}
+          schema={MaxRestartsInput}
+          disabled={updateGlobal.isPending || recovery.isError}
+          onCommit={(maxRestartsPerHour) => updateGlobal.mutate({ maxRestartsPerHour })}
+        />
       )}
-      {(update.error || updateGlobal.error) && (
-        <Banner tone="bad">{(update.error ?? updateGlobal.error)?.message}</Banner>
-      )}
+      {error && <Banner tone="bad">{error.message}</Banner>}
     </Card>
   );
 }

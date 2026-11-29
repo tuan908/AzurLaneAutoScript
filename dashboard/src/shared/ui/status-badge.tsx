@@ -20,6 +20,16 @@ export function StatusBadge({
   );
 }
 
+// A status color as a small dot, beside text that says the same thing
+export function ToneDot({ tone, className = "" }: { tone: string; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-block size-2 shrink-0 rounded-full ${toneDot(tone)} ${className}`}
+    />
+  );
+}
+
 export function toneDot(tone: string) {
   switch (tone) {
     case "ok":

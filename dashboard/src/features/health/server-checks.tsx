@@ -1,54 +1,72 @@
 import { useQuery } from "@tanstack/react-query";
 
+import type { healthService } from "@/api/client";
 import { Card } from "@/shared/ui/card";
 import { QueryContent } from "@/shared/ui/query-content";
-import { toneDot } from "@/shared/ui/status-badge";
+import { ToneDot } from "@/shared/ui/status-badge";
 
 import { healthDetailsQuery } from "./queries";
+
+type HealthDetails = Awaited<ReturnType<typeof healthService.details>>;
+type Check = NonNullable<HealthDetails["health"]>["checks"][number];
+type Metrics = NonNullable<HealthDetails["metrics"]>;
 
 export function ServerChecks() {
   const health = useQuery(healthDetailsQuery());
   return (
     <Card heading="Server checks">
       <QueryContent query={health} label="server checks">
-        {(data) => {
-          const checks = (data.health?.checks ?? []).filter(
-            (check) => !check.name.startsWith("instance:"),
-          );
-          const metrics = data.metrics;
-          return (
-            <>
-              {checks.length ? (
-                <ul className="flex flex-col [&_li]:grid [&_li]:grid-cols-[auto_max-content_minmax(0,1fr)] [&_li]:items-center [&_li]:gap-2.5 [&_li]:border-b [&_li]:border-edge [&_li]:py-2.25 [&_li]:text-body [&_li:last-child]:border-b-0">
-                  {checks.map((c) => (
-                    <li key={c.name}>
-                      <span
-                        className={`inline-block size-2 shrink-0 rounded-full ${toneDot(c.status === "ok" ? "ok" : c.status === "warn" ? "warn" : "bad")}`}
-                      />
-                      <strong>{c.name}</strong>
-                      <span className="text-subtle text-xs">{c.detail}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-subtle">No server checks were reported.</p>
-              )}
-              {metrics && (
-                <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4.5 gap-y-2 text-body [&_dt]:text-subtle [&_dd]:wrap-anywhere">
-                  <dt>Automatic restarts</dt>
-                  <dd>{metrics.workerRestarts}</dd>
-                  <dt>Tasks succeeded</dt>
-                  <dd>{metrics.taskSuccesses}</dd>
-                  <dt>Tasks failed</dt>
-                  <dd>{metrics.taskFailures}</dd>
-                  <dt>Live connections opened</dt>
-                  <dd>{metrics.sseConnections}</dd>
-                </dl>
-              )}
-            </>
-          );
-        }}
+        {(data) => (
+          <>
+            {/* Instance checks show on each instance's own page */}
+            <CheckList
+              checks={(data.health?.checks ?? []).filter((c) => !c.name.startsWith("instance:"))}
+            />
+            {data.metrics && <ServerMetrics metrics={data.metrics} />}
+          </>
+        )}
       </QueryContent>
     </Card>
+  );
+}
+
+const checkTone = (status: string) => (status === "ok" || status === "warn" ? status : "bad");
+
+function CheckList({ checks }: { checks: Check[] }) {
+  if (checks.length === 0)
+    return <p className="text-sm text-subtle">No server checks were reported.</p>;
+  return (
+    <ul className="flex flex-col">
+      {checks.map((c) => (
+        <li
+          key={c.name}
+          className="grid grid-cols-[auto_max-content_minmax(0,1fr)] items-center gap-2.5 border-b border-edge py-2.25 text-body last:border-b-0"
+        >
+          <ToneDot tone={checkTone(c.status)} />
+          <strong>{c.name}</strong>
+          <span className="text-subtle text-xs">{c.detail}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+const METRIC_LABELS: [keyof Metrics, string][] = [
+  ["workerRestarts", "Automatic restarts"],
+  ["taskSuccesses", "Tasks succeeded"],
+  ["taskFailures", "Tasks failed"],
+  ["sseConnections", "Live connections opened"],
+];
+
+function ServerMetrics({ metrics }: { metrics: Metrics }) {
+  return (
+    <dl className="mt-3 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4.5 gap-y-2 text-body">
+      {METRIC_LABELS.map(([key, label]) => (
+        <div key={key} className="contents">
+          <dt className="text-subtle">{label}</dt>
+          <dd className="wrap-anywhere">{metrics[key]}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

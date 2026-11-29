@@ -1,21 +1,19 @@
 import { useQuery } from "@tanstack/react-query";
 
+import type { recoveryService } from "@/api/client";
 import { Card } from "@/shared/ui/card";
 import { QueryContent } from "@/shared/ui/query-content";
-import { toneDot } from "@/shared/ui/status-badge";
+import { ToneDot } from "@/shared/ui/status-badge";
 
 import { recoveryQuery } from "./queries";
 
-const actionTone = (action: string) => {
-  if (action === "restarted") {
-    return "ok";
-  } else if (action === "scheduled") {
-    return "warn";
-  } else if (action === "gave_up" || action === "restart_failed") {
-    return "bad";
-  } else {
-    return "idle";
-  }
+type Entry = Awaited<ReturnType<typeof recoveryService.snapshot>>["history"][number];
+
+const ACTION_TONE: Record<string, string> = {
+  restarted: "ok",
+  scheduled: "warn",
+  gave_up: "bad",
+  restart_failed: "bad",
 };
 
 export function RecoveryHistory({ instanceId }: { instanceId: string }) {
@@ -27,34 +25,44 @@ export function RecoveryHistory({ instanceId }: { instanceId: string }) {
       className="rail:flex-1"
     >
       <QueryContent query={recovery} label="recovery history">
-        {(data) => {
-          const history = data.history.filter((entry) => entry.instanceId === instanceId);
-          return history.length === 0 ? (
-            <div className="py-4.5 text-center text-body text-subtle">
-              No recovery actions for this instance.
-            </div>
-          ) : (
-            <ol className="flex flex-col [&_li]:relative [&_li]:grid [&_li]:grid-cols-[16px_minmax(0,1fr)] [&_li]:gap-2.5 [&_li]:pb-3.5 [&_li]:before:absolute [&_li]:before:top-3.5 [&_li]:before:bottom-0 [&_li]:before:left-1.75 [&_li]:before:w-0.5 [&_li]:before:bg-edge [&_li:last-child]:before:hidden">
-              {history.map((e) => (
-                <li key={`${e.time}|${e.action}|${e.reason}`}>
-                  <span
-                    className={`inline-block size-2 shrink-0 rounded-full ${toneDot(actionTone(e.action))}`}
-                  />
-                  <div>
-                    <div className="text-body font-semibold">
-                      {e.action.replace("_", " ")} <span className="text-subtle">· {e.reason}</span>
-                    </div>
-                    <div className="text-right text-xs tabular-nums text-subtle">
-                      {new Date(e.time).toLocaleString()}
-                      {e.detail ? ` — ${e.detail}` : ""}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          );
-        }}
+        {(data) => (
+          <Timeline entries={data.history.filter((entry) => entry.instanceId === instanceId)} />
+        )}
       </QueryContent>
     </Card>
+  );
+}
+
+function Timeline({ entries }: { entries: Entry[] }) {
+  if (entries.length === 0)
+    return (
+      <div className="py-4.5 text-center text-body text-subtle">
+        No recovery actions for this instance.
+      </div>
+    );
+  return (
+    <ol className="flex flex-col">
+      {entries.map((entry) => (
+        <TimelineEntry key={`${entry.time}|${entry.action}|${entry.reason}`} entry={entry} />
+      ))}
+    </ol>
+  );
+}
+
+// A line joins each dot to the next; the last entry has none
+function TimelineEntry({ entry }: { entry: Entry }) {
+  return (
+    <li className="relative grid grid-cols-[16px_minmax(0,1fr)] gap-2.5 pb-3.5 before:absolute before:top-3.5 before:bottom-0 before:left-1.75 before:w-0.5 before:bg-edge last:before:hidden">
+      <ToneDot tone={ACTION_TONE[entry.action] ?? "idle"} />
+      <div>
+        <div className="text-body font-semibold">
+          {entry.action.replace("_", " ")} <span className="text-subtle">· {entry.reason}</span>
+        </div>
+        <div className="text-right text-xs tabular-nums text-subtle">
+          {new Date(entry.time).toLocaleString()}
+          {entry.detail ? ` — ${entry.detail}` : ""}
+        </div>
+      </div>
+    </li>
   );
 }
