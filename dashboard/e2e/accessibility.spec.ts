@@ -136,7 +136,7 @@ test("explains a rejected password and allows a successful retry", async ({ page
   await expect(password).toHaveAttribute("autocomplete", "current-password");
   await password.fill("mock-rejected-password");
   await page.getByRole("button", { name: "Unlock", exact: true }).click();
-  await expect(page.locator("#password-error")).toContainText("The server rejected this password.");
+  await expect(page.getByRole("alert")).toContainText("The server rejected this password.");
   await expect(password).toBeFocused();
   await expect(password).toHaveAccessibleDescription(/The server rejected this password/);
 

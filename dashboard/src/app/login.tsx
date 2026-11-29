@@ -1,33 +1,43 @@
+import { Field, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
-import { useRef, useState } from "react";
+import { useRef, useState, type RefObject } from "react";
 
 import { Button } from "../shared/ui/button";
 import { Brand } from "./brand";
 
-export function Login({ onUnlock }: { onUnlock: (password: string) => Promise<string | null> }) {
-  const [value, setValue] = useState("");
+type Unlock = (password: string) => Promise<string | null>;
+
+// Sends the password once at a time. A rejection's message stays until the next try or
+// edit, and puts the focus back on the field so the password can be typed again.
+function useUnlock(onUnlock: Unlock, field: RefObject<HTMLInputElement | null>) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const passwordField = useRef<HTMLInputElement>(null);
-
-  const unlock = async () => {
+  const unlock = async (password: string) => {
+    if (pending) return;
     setPending(true);
     setError(null);
     try {
-      const message = await onUnlock(value);
+      const message = await onUnlock(password);
       setError(message);
-      if (message) passwordField.current?.focus();
+      if (message) field.current?.focus();
     } finally {
       setPending(false);
     }
   };
+  return { error, pending, unlock, clearError: () => setError(null) };
+}
+
+export function Login({ onUnlock }: { onUnlock: Unlock }) {
+  const [password, setPassword] = useState("");
+  const field = useRef<HTMLInputElement>(null);
+  const { error, pending, unlock, clearError } = useUnlock(onUnlock, field);
   return (
     <div className="grid h-full place-items-center p-6">
       <form
         className="grid w-full max-w-95 gap-3.5 rounded-[14px] border border-edge bg-panel p-7 shadow-alas-lg"
         onSubmit={(e) => {
           e.preventDefault();
-          if (!pending) void unlock();
+          void unlock(password);
         }}
       >
         <Brand />
@@ -37,36 +47,58 @@ export function Login({ onUnlock }: { onUnlock: (password: string) => Promise<st
             This server is protected. The password is kept for this browser tab only.
           </p>
         </div>
-        <label className="sr-only" htmlFor="password">
-          Password
-        </label>
-        <div>
-          <Input
-            ref={passwordField}
-            id="password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            data-agent-secret
-            required
-            readOnly={pending}
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "password-error" : undefined}
-            placeholder="Password"
-            value={value}
-            onValueChange={(next) => {
-              setValue(next);
-              setError(null);
-            }}
-          />
-          <div id="password-error" role="alert" className="text-sm text-bad not-empty:mt-2">
-            {error}
-          </div>
-        </div>
+        <PasswordField
+          ref={field}
+          value={password}
+          error={error}
+          readOnly={pending}
+          onChange={(next) => {
+            setPassword(next);
+            clearError();
+          }}
+        />
         <Button variant="primary" type="submit" disabled={pending}>
           {pending ? "Unlocking…" : "Unlock"}
         </Button>
       </form>
     </div>
+  );
+}
+
+// Field names the input and ties the error to it, which describes the input while it shows
+function PasswordField({
+  ref,
+  value,
+  error,
+  readOnly,
+  onChange,
+}: {
+  ref: RefObject<HTMLInputElement | null>;
+  value: string;
+  error: string | null;
+  readOnly: boolean;
+  onChange: (next: string) => void;
+}) {
+  return (
+    <Field {...(error ? { invalid: true } : {})}>
+      <FieldLabel className="sr-only">Password</FieldLabel>
+      <Input
+        ref={ref}
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        data-agent-secret
+        required
+        readOnly={readOnly}
+        placeholder="Password"
+        value={value}
+        onValueChange={onChange}
+      />
+      {error && (
+        <FieldError match role="alert" className="mt-2 text-sm text-bad">
+          {error}
+        </FieldError>
+      )}
+    </Field>
   );
 }

@@ -12,7 +12,7 @@ describe("Login", () => {
     await screen.getByLabelText("Password").fill("hunter2");
     await screen.getByRole("button", { name: "Unlock" }).click();
     expect(onUnlock).toHaveBeenCalledWith("hunter2");
-    await expect.element(screen.getByRole("alert")).toBeEmptyDOMElement();
+    await expect.element(screen.getByRole("alert")).not.toBeInTheDocument();
   });
 
   it("explains a rejection, marks the field and puts the focus back on it", async () => {
