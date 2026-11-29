@@ -67,7 +67,7 @@ function InstanceButton({
   const flag = attentionFlag(instance);
   return (
     <SdkButton
-      className="grid h-auto min-h-16 w-full min-w-50 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 rounded-alas border border-transparent bg-transparent px-3 py-2.5 text-left transition-colors hover:bg-fill aria-current:bg-panel aria-current:shadow-raised rail:min-w-0"
+      className="grid h-auto min-h-16 w-full min-w-50 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1 rounded-alas border border-transparent bg-transparent px-3 py-2.5 text-left hover:bg-fill aria-current:bg-panel aria-current:shadow-raised rail:min-w-0"
       onClick={onSelect}
       aria-current={current ? "true" : undefined}
     >

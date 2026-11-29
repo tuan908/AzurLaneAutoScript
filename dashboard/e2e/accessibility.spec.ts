@@ -294,3 +294,56 @@ test("keeps status and log text at 4.5 to 1 contrast in both themes", async ({ p
     }
   }
 });
+
+for (const system of ["light", "dark"] as const) {
+  test(`switches colors together and restores the theme before app startup on a ${system} OS`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ colorScheme: system });
+    await mockDashboard(page, () => undefined);
+    await page.goto(`${origin}/dashboard/#/alas/logs`);
+    await expect(page.getByRole("link", { name: "Logs", exact: true })).toBeVisible();
+
+    const override = system === "light" ? "dark" : "light";
+    for (const theme of [system, override]) {
+      // Read the first styles after the root attribute changes, before a transition can settle.
+      const colors = await page.evaluate(async (mode) => {
+        const name = mode === "light" ? "Light" : "Dark";
+        const control = [
+          ...document.querySelectorAll<HTMLButtonElement>('[aria-label="Theme"] button'),
+        ].find((button) => button.textContent === name);
+        const row = document.querySelector('[aria-label="Instances"] [aria-current="true"]');
+        const tab = document.querySelector('[aria-label="Profile views"] [aria-current="page"]');
+        if (!control || !row || !tab)
+          throw new Error("Theme controls or selected surfaces missing");
+        return new Promise((resolve) => {
+          const root = document.documentElement;
+          const observer = new MutationObserver(() => {
+            if (root.dataset["theme"] !== mode) return;
+            observer.disconnect();
+            const rail = getComputedStyle(row);
+            const activeTab = getComputedStyle(tab);
+            resolve([rail.backgroundColor, rail.color, activeTab.backgroundColor, activeTab.color]);
+          });
+          observer.observe(root, { attributeFilter: ["data-theme"] });
+          control.click();
+        });
+      }, theme);
+      expect(colors).toEqual(
+        theme === "dark"
+          ? ["rgb(28, 28, 30)", "rgb(245, 245, 247)", "rgb(99, 99, 102)", "rgb(245, 245, 247)"]
+          : ["rgb(255, 255, 255)", "rgb(29, 29, 31)", "rgb(255, 255, 255)", "rgb(29, 29, 31)"],
+      );
+    }
+
+    await page.route(`${origin}/dashboard/assets/*.js`, (route) => route.abort());
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-theme", override);
+    await expect(page.locator("html")).toHaveCSS("color-scheme", override);
+    await expect(page.locator('meta[name="color-scheme"]')).toHaveAttribute("content", override);
+    await expect(page.locator("body")).toHaveCSS(
+      "background-color",
+      override === "dark" ? "rgb(0, 0, 0)" : "rgb(242, 242, 247)",
+    );
+  });
+}

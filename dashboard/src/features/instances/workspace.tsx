@@ -104,7 +104,7 @@ function ProfileTabs() {
           to={tabPath(name)}
           params={{ instanceId: id }}
           search={{}}
-          className="inline-flex h-7 shrink-0 items-center rounded-[7px] px-3.5 text-body font-medium whitespace-nowrap text-secondary no-underline transition-colors hover:text-ink aria-[current=page]:bg-raised aria-[current=page]:text-ink aria-[current=page]:shadow-raised"
+          className="inline-flex h-7 shrink-0 items-center rounded-[7px] px-3.5 text-body font-medium whitespace-nowrap text-secondary no-underline hover:text-ink aria-[current=page]:bg-raised aria-[current=page]:text-ink aria-[current=page]:shadow-raised"
         >
           {TAB_LABELS[name]}
         </Link>

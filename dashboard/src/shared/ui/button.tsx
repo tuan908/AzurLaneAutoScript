@@ -5,7 +5,7 @@ import type { ComponentProps } from "react";
 import { cn } from "./cn";
 
 const buttonStyles = cva(
-  "inline-flex items-center justify-center gap-1.5 rounded-alas-sm border font-medium whitespace-nowrap transition-[background-color,filter] active:brightness-95 disabled:opacity-45",
+  "inline-flex items-center justify-center gap-1.5 rounded-alas-sm border font-medium whitespace-nowrap active:brightness-95 disabled:opacity-45",
   {
     variants: {
       variant: {
