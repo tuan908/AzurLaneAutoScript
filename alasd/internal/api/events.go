@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"alasd/internal/health"
@@ -13,8 +14,10 @@ import (
 const (
 	eventsPoll      = 500 * time.Millisecond
 	eventsHeartbeat = 15 * time.Second
-	eventsMaxLines  = 200
 	eventsSendLimit = 5 * time.Second
+	// At 16 KiB per line and up to six JSON characters per byte, 40 lines
+	// plus framing fit under the dashboard's 4,000,000-character limit.
+	eventsMaxLines = 40
 )
 
 // events streams server-sent events. Each connection keeps cursors only (last status key and
@@ -97,18 +100,24 @@ func (a *API) events(w http.ResponseWriter, r *http.Request) {
 				}
 				continue
 			}
-			chunk, err := a.Service.Logs(id, seen, eventsMaxLines)
+			// Read the retained suffix before testing for a gap. A capped read
+			// returns only the newest lines and can look like a gap during a burst.
+			chunk, err := a.Service.Logs(id, seen, 0)
 			if err != nil || len(chunk.Lines) == 0 {
 				continue
 			}
-			missed := chunk.Lines[0].Seq > seen+1
 			logSeen[id] = chunk.LastSeq
-			if missed && !send(sse("resync", resync{StreamID: a.streamID}, 0)) {
-				return
+			if chunk.Lines[0].Seq > seen+1 {
+				if !send(sse("resync", resync{StreamID: a.streamID}, 0)) {
+					return
+				}
+				continue // The resync fetches the retained logs.
 			}
-			eventID++
-			if !send(sse("log.appended", logAppended{InstanceID: id, Lines: chunk.Lines}, eventID)) {
-				return
+			for lines := range slices.Chunk(chunk.Lines, eventsMaxLines) {
+				eventID++
+				if !send(sse("log.appended", logAppended{InstanceID: id, Lines: lines}, eventID)) {
+					return
+				}
 			}
 		}
 		if time.Since(lastBeat) >= eventsHeartbeat {

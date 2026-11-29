@@ -2,6 +2,8 @@ package api
 
 import (
 	"bufio"
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -21,11 +23,22 @@ import (
 	"alasd/internal/worker"
 )
 
+const burstLines = 240
+
 // The test binary is also a fake worker (FAKE_WORKER) and a fake config sidecar (FAKE_SIDECAR).
 func TestMain(m *testing.M) {
 	switch {
 	case os.Getenv("FAKE_WORKER") == "1":
 		fmt.Println(`{"log": "Scheduler: Start task ` + "`Commission`" + `"}`)
+		if os.Getenv("FAKE_WORKER_BURST") == "1" {
+			longLine := strings.Repeat("<", worker.LogLineMaxSize)
+			for range 64 {
+				fmt.Printf("{\"log\":%q}\n", longLine)
+			}
+			for range burstLines - 64 {
+				fmt.Println(`{"log":"short"}`)
+			}
+		}
 		sc := bufio.NewScanner(os.Stdin)
 		for sc.Scan() {
 			if sc.Text() == "stop" {
@@ -348,6 +361,69 @@ func TestEventsStream(t *testing.T) {
 	if code, body := e.do(t, "GET", "/api/v1/events", "", "Origin", "http://evil.example"); code != 403 || errCode(body) != "cross_origin" {
 		t.Fatalf("cross-site events %d", code)
 	}
+}
+
+func TestEventsStreamLogBurst(t *testing.T) {
+	t.Setenv("FAKE_WORKER_BURST", "1")
+	e := newEnv(t, "")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, e.server.URL+Prefix+"/events", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := e.server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+
+	sc := bufio.NewScanner(resp.Body)
+	// The dashboard rejects frames over four million characters. This payload is ASCII.
+	sc.Buffer(make([]byte, 64*1024), 4_000_000)
+	var event string
+	var resynced, started bool
+	var lastSeq int64
+	for sc.Scan() {
+		line := sc.Bytes()
+		if kind, ok := bytes.CutPrefix(line, []byte("event: ")); ok {
+			event = string(kind)
+			continue
+		}
+		data, ok := bytes.CutPrefix(line, []byte("data: "))
+		if !ok {
+			continue
+		}
+		switch event {
+		case "resync":
+			if resynced {
+				t.Fatal("contiguous burst triggered a resync")
+			}
+			resynced = true
+		case "instance.status.changed":
+			if !started {
+				started = true
+				if code, _ := e.do(t, http.MethodPost, Prefix+"/instances/alas/start", ""); code != http.StatusOK {
+					t.Fatalf("starting fake worker returned %d", code)
+				}
+			}
+		case "log.appended":
+			var payload logAppended
+			if err := json.Unmarshal(data, &payload); err != nil {
+				t.Fatal(err)
+			}
+			for _, log := range payload.Lines {
+				if log.Seq != lastSeq+1 {
+					t.Fatalf("log sequence jumped from %d to %d", lastSeq, log.Seq)
+				}
+				lastSeq = log.Seq
+			}
+			if lastSeq == burstLines+1 {
+				return
+			}
+		}
+	}
+	t.Fatalf("stream ended at log %d: %v", lastSeq, sc.Err())
 }
 
 func TestDashboard(t *testing.T) {
