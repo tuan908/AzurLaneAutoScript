@@ -1,6 +1,8 @@
 import time
 import typing as t
 
+from numpy.typing import NDArray
+
 from module.base.button import ButtonGrid
 from module.base.decorator import Config, cached_property
 from module.base.filter import Filter
@@ -11,6 +13,7 @@ from module.dorm.assets import *
 from module.dorm.buy_furniture import BuyFurniture
 from module.handler.assets import POPUP_CONFIRM
 from module.logger import logger
+from module.ocr.letters import keep_widest_letter_group
 from module.ocr.ocr import Digit, DigitCounter
 from module.template.assets import TEMPLATE_DORM_COIN, TEMPLATE_DORM_LOVE
 from module.ui.assets import DORM_CHECK
@@ -76,26 +79,12 @@ class OcrDormFoodAmount(Digit):
     """
     LETTER_GAP = 4
 
-    def pre_process(self, image):
-        image = super().pre_process(image)
-        # Letters are black on white after extract_letters()
-        columns = np.where((image < 128).any(axis=0))[0]
-        if len(columns) < 2:
-            return image
-        splits = np.where(np.diff(columns) > self.LETTER_GAP)[0]
-        if not len(splits):
-            return image
-        starts = [columns[0]] + [columns[i + 1] for i in splits]
-        ends = [columns[i] for i in splits] + [columns[-1]]
-        widths = [e - s for s, e in zip(starts, ends)]
-        keep = max(range(len(widths)), key=lambda i: (widths[i], i))
-        image[:, :starts[keep]] = 255
-        image[:, ends[keep] + 1:] = 255
-        return image
+    def pre_process(self, image: NDArray[np.uint8]) -> NDArray[np.uint8]:
+        return keep_widest_letter_group(super().pre_process(image), gap=self.LETTER_GAP)
 
 
 class Food:
-    def __init__(self, feed, amount):
+    def __init__(self, feed: int, amount: int):
         self.feed = feed
         self.amount = amount
 

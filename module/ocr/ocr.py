@@ -2,6 +2,8 @@ import time
 from datetime import timedelta
 from typing import TYPE_CHECKING
 
+from numpy.typing import NDArray
+
 import module.config.server as server
 from module.base.button import Button
 from module.base.decorator import cached_property
@@ -51,7 +53,7 @@ class Ocr:
     def buttons(self, value):
         self._buttons = value
 
-    def pre_process(self, image):
+    def pre_process(self, image: NDArray[np.uint8]) -> NDArray[np.uint8]:
         """
         Args:
             image (np.ndarray): Shape (height, width, channel)

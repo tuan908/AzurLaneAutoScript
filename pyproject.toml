@@ -80,10 +80,13 @@ include = [
     "module/control/**/*.py",
     "module/ocr/crnn.py",
     "module/ocr/al_ocr.py",
+    "module/ocr/letters.py",
     "module/device/method/lz4_block.py",
     "dev_tools/fake_worker.py",
+    "dev_tools/check_types.py",
     "tests/control/**/*.py",
     "tests/ocr/**/*.py",
+    "tests/dorm/**/*.py",
     "tests/device/test_lz4_block.py",
 ]
 

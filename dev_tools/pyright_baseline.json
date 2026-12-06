@@ -1,0 +1,295 @@
+{
+  "alas.py": {
+    "reportAttributeAccessIssue": 7,
+    "reportMissingParameterType": 6,
+    "reportUnknownArgumentType": 6,
+    "reportUnknownMemberType": 20,
+    "reportUnknownParameterType": 6,
+    "reportUnknownVariableType": 3
+  },
+  "dev_tools/fake_worker.py": {
+    "reportMissingParameterType": 1,
+    "reportUnknownParameterType": 1
+  },
+  "dev_tools/soak_probe.py": {
+    "reportArgumentType": 3,
+    "reportMissingParameterType": 147,
+    "reportPrivateUsage": 1,
+    "reportUnknownArgumentType": 244,
+    "reportUnknownLambdaType": 8,
+    "reportUnknownMemberType": 334,
+    "reportUnknownParameterType": 154,
+    "reportUnknownVariableType": 244,
+    "reportUntypedNamedTuple": 1
+  },
+  "module/commission/project.py": {
+    "reportUnknownArgumentType": 1
+  },
+  "module/config/config.py": {
+    "reportUnknownArgumentType": 13,
+    "reportUnknownMemberType": 9,
+    "reportUnknownVariableType": 9
+  },
+  "module/config/lock.py": {
+    "reportAssignmentType": 1,
+    "reportMissingParameterType": 7,
+    "reportUnknownArgumentType": 4,
+    "reportUnknownMemberType": 5,
+    "reportUnknownParameterType": 4,
+    "reportUnknownVariableType": 5
+  },
+  "module/control/configuration.py": {
+    "reportMissingTypeArgument": 18,
+    "reportUnknownArgumentType": 24,
+    "reportUnknownMemberType": 43,
+    "reportUnknownParameterType": 18,
+    "reportUnknownVariableType": 42,
+    "reportUnnecessaryIsInstance": 2
+  },
+  "module/control/sidecar.py": {
+    "reportArgumentType": 3,
+    "reportMissingParameterType": 16,
+    "reportMissingTypeArgument": 1,
+    "reportUnknownArgumentType": 21,
+    "reportUnknownLambdaType": 3,
+    "reportUnknownMemberType": 15,
+    "reportUnknownParameterType": 23,
+    "reportUnknownVariableType": 17
+  },
+  "module/control/worker.py": {
+    "reportMissingParameterType": 7,
+    "reportOptionalMemberAccess": 2,
+    "reportUnknownArgumentType": 7,
+    "reportUnknownMemberType": 4,
+    "reportUnknownParameterType": 7,
+    "reportUnknownVariableType": 6
+  },
+  "module/device/connection.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/connection_attr.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/method/adb.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/method/ascreencap.py": {
+    "reportUnknownVariableType": 1,
+    "reportUnusedImport": 1
+  },
+  "module/device/method/droidcast.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/method/hermit.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/method/lz4_block.py": {
+    "reportMissingParameterType": 4,
+    "reportOptionalMemberAccess": 1,
+    "reportUnknownArgumentType": 1,
+    "reportUnknownMemberType": 1,
+    "reportUnknownParameterType": 5,
+    "reportUnknownVariableType": 4,
+    "reportUnusedImport": 1
+  },
+  "module/device/method/maatouch.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/method/minitouch.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/method/scrcpy/core.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/method/scrcpy/scrcpy.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/method/uiautomator_2.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/method/utils.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/method/wsa.py": {
+    "reportUnusedImport": 1
+  },
+  "module/device/platform/platform_base.py": {
+    "reportUnknownMemberType": 3,
+    "reportUnknownVariableType": 3
+  },
+  "module/device/platform/serial_fallback.py": {
+    "reportMissingParameterType": 4,
+    "reportUnknownArgumentType": 4,
+    "reportUnknownMemberType": 3,
+    "reportUnknownParameterType": 5,
+    "reportUnknownVariableType": 7
+  },
+  "module/device/screenshot.py": {
+    "reportMissingParameterType": 1,
+    "reportUnknownArgumentType": 3,
+    "reportUnknownMemberType": 10,
+    "reportUnknownParameterType": 2,
+    "reportUnknownVariableType": 6
+  },
+  "module/handler/login.py": {
+    "reportUnusedImport": 1
+  },
+  "module/logger.py": {
+    "reportAttributeAccessIssue": 1,
+    "reportMissingParameterType": 3,
+    "reportUnknownArgumentType": 23,
+    "reportUnknownParameterType": 2
+  },
+  "module/map/fleet.py": {
+    "reportArgumentType": 1,
+    "reportMissingParameterType": 2,
+    "reportUnhashable": 1,
+    "reportUnknownArgumentType": 5,
+    "reportUnknownMemberType": 21,
+    "reportUnknownParameterType": 2,
+    "reportUnknownVariableType": 14
+  },
+  "module/map/utils.py": {
+    "reportMissingParameterType": 3,
+    "reportUnknownArgumentType": 13,
+    "reportUnknownMemberType": 1,
+    "reportUnknownParameterType": 3,
+    "reportUnknownVariableType": 16
+  },
+  "module/ocr/al_ocr.py": {
+    "reportArgumentType": 3,
+    "reportCallIssue": 1,
+    "reportMissingParameterType": 11,
+    "reportUnknownArgumentType": 27,
+    "reportUnknownMemberType": 34,
+    "reportUnknownParameterType": 13,
+    "reportUnknownVariableType": 40
+  },
+  "module/ocr/crnn.py": {
+    "reportMissingParameterType": 31,
+    "reportOptionalOperand": 1,
+    "reportUnknownArgumentType": 51,
+    "reportUnknownMemberType": 49,
+    "reportUnknownParameterType": 40,
+    "reportUnknownVariableType": 64
+  },
+  "module/research/project.py": {
+    "reportUnknownArgumentType": 1
+  },
+  "module/ui/ui.py": {
+    "reportArgumentType": 2,
+    "reportUnknownArgumentType": 2,
+    "reportUnknownMemberType": 4,
+    "reportUnknownVariableType": 1
+  },
+  "tests/control/test_config_lock.py": {
+    "reportMissingParameterType": 12,
+    "reportPrivateUsage": 1,
+    "reportUnknownArgumentType": 10,
+    "reportUnknownLambdaType": 5,
+    "reportUnknownMemberType": 15,
+    "reportUnknownParameterType": 12,
+    "reportUnknownVariableType": 3
+  },
+  "tests/control/test_control_config.py": {
+    "reportMissingParameterType": 33,
+    "reportPrivateUsage": 4,
+    "reportUnknownArgumentType": 37,
+    "reportUnknownLambdaType": 2,
+    "reportUnknownMemberType": 37,
+    "reportUnknownParameterType": 36,
+    "reportUnknownVariableType": 39
+  },
+  "tests/control/test_instance_listing.py": {
+    "reportMissingParameterType": 3,
+    "reportUnknownArgumentType": 2,
+    "reportUnknownMemberType": 3,
+    "reportUnknownParameterType": 3,
+    "reportUnknownVariableType": 5
+  },
+  "tests/control/test_log_rotation.py": {
+    "reportAssignmentType": 1,
+    "reportAttributeAccessIssue": 2,
+    "reportIncompatibleMethodOverride": 2,
+    "reportMissingParameterType": 2,
+    "reportOperatorIssue": 1,
+    "reportUnknownArgumentType": 2,
+    "reportUnknownMemberType": 14,
+    "reportUnknownParameterType": 2,
+    "reportUnknownVariableType": 4
+  },
+  "tests/control/test_profile_names.py": {
+    "reportMissingParameterType": 3,
+    "reportUnknownArgumentType": 2,
+    "reportUnknownParameterType": 3
+  },
+  "tests/control/test_self_heal.py": {
+    "reportArgumentType": 1,
+    "reportAttributeAccessIssue": 18,
+    "reportCallIssue": 1,
+    "reportMissingParameterType": 31,
+    "reportPossiblyUnboundVariable": 1,
+    "reportUnknownArgumentType": 28,
+    "reportUnknownLambdaType": 10,
+    "reportUnknownMemberType": 62,
+    "reportUnknownParameterType": 34,
+    "reportUnknownVariableType": 70,
+    "reportUnnecessaryComparison": 2,
+    "reportUnusedVariable": 3
+  },
+  "tests/control/test_serial_fallback.py": {
+    "reportArgumentType": 1,
+    "reportMissingParameterType": 4,
+    "reportOptionalMemberAccess": 2,
+    "reportUnknownParameterType": 2
+  },
+  "tests/control/test_soak_probe.py": {
+    "reportArgumentType": 4,
+    "reportIncompatibleMethodOverride": 1,
+    "reportMissingParameterType": 107,
+    "reportOperatorIssue": 5,
+    "reportOptionalSubscript": 1,
+    "reportPossiblyUnboundVariable": 1,
+    "reportUnknownArgumentType": 115,
+    "reportUnknownLambdaType": 11,
+    "reportUnknownMemberType": 198,
+    "reportUnknownParameterType": 100,
+    "reportUnknownVariableType": 99,
+    "reportUntypedNamedTuple": 2
+  },
+  "tests/control/test_worker_protocol.py": {
+    "reportMissingParameterType": 3,
+    "reportOptionalMemberAccess": 3,
+    "reportUnknownArgumentType": 1,
+    "reportUnknownParameterType": 2,
+    "reportUnusedVariable": 1
+  },
+  "tests/device/test_lz4_block.py": {
+    "reportMissingParameterType": 3,
+    "reportUnknownArgumentType": 2,
+    "reportUnknownMemberType": 4,
+    "reportUnknownParameterType": 3,
+    "reportUnknownVariableType": 1
+  },
+  "tests/ocr/test_al_ocr.py": {
+    "reportMissingParameterType": 3,
+    "reportOperatorIssue": 1,
+    "reportOptionalMemberAccess": 2,
+    "reportPrivateUsage": 3,
+    "reportUnknownArgumentType": 5,
+    "reportUnknownMemberType": 14,
+    "reportUnknownParameterType": 4,
+    "reportUnknownVariableType": 5
+  },
+  "tests/test_performance_paths.py": {
+    "reportArgumentType": 7,
+    "reportAttributeAccessIssue": 1,
+    "reportMissingParameterType": 5,
+    "reportOptionalMemberAccess": 1,
+    "reportPrivateUsage": 7,
+    "reportUnknownArgumentType": 16,
+    "reportUnknownMemberType": 16,
+    "reportUnknownParameterType": 7,
+    "reportUnknownVariableType": 8
+  }
+}
