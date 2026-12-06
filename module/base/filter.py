@@ -1,6 +1,5 @@
 from functools import reduce
 import re
-from typing import Any, Callable
 
 from module.logger import logger
 
@@ -21,7 +20,7 @@ class Filter:
         self.filter_raw = []
         self.filter = []
 
-    def load(self, string: str) -> None:
+    def load(self, string):
         """
         Load a filter string, filters are connected with ">"
 
@@ -67,7 +66,7 @@ class Filter:
     def is_preset(self, filter):
         return len(filter) and filter.lower() in self.preset
 
-    def apply(self, objs: list[Any], func: Callable[[Any], bool] | None = None) -> list[Any]:
+    def apply(self, objs, func=None):
         """
         Args:
             objs (list): List of objects and strings

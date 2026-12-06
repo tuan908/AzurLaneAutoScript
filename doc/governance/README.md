@@ -9,4 +9,4 @@ machine-checked. Read in this order:
 - [architecture.md](architecture.md): the map of the owned system.
 
 Run every check with `dev_tools/check.sh` (see ADR 0004).
-Every changed Python line must pass strict pyright, as Pylance strict does (see ADR 0005).
+Python files this fork adds are type checked strict, upstream code basic (see ADR 0005).

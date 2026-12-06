@@ -1,8 +1,6 @@
 import time
 import typing as t
 
-from numpy.typing import NDArray
-
 from module.base.button import ButtonGrid
 from module.base.decorator import Config, cached_property
 from module.base.filter import Filter
@@ -79,12 +77,12 @@ class OcrDormFoodAmount(Digit):
     """
     LETTER_GAP = 4
 
-    def pre_process(self, image: NDArray[np.uint8]) -> NDArray[np.uint8]:
+    def pre_process(self, image):
         return keep_widest_letter_group(super().pre_process(image), gap=self.LETTER_GAP)
 
 
 class Food:
-    def __init__(self, feed: int, amount: int):
+    def __init__(self, feed, amount):
         self.feed = feed
         self.amount = amount
 

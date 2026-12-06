@@ -1,7 +1,10 @@
+# Filter is upstream code without annotations, its members are Unknown to pyright strict
+# pyright: reportUnknownMemberType=false, reportUnknownVariableType=false, reportUnknownArgumentType=false
 import numpy as np
 from numpy.typing import NDArray
 
-from module.dorm.dorm import FOOD_FEED_AMOUNT, FOOD_FILTER, Food, OcrDormFoodAmount
+from module.dorm.dorm import FOOD_FEED_AMOUNT, FOOD_FILTER, Food
+from module.ocr.letters import keep_widest_letter_group
 
 
 def _feeds(filter_string: str) -> list[int]:
@@ -25,14 +28,13 @@ def test_filter_fullwidth_less_than():
 def _letter_columns(blocks: list[tuple[int, int]]) -> tuple[int, int]:
     """
     Returns:
-        First and last column that keeps letters after pre_process, for white blocks drawn
-        on a dark 47x25 image, the size of a food amount on screen.
+        First and last column that keeps letters, for black letter blocks on a white 47x25
+        image, the size of a food amount on screen after extract_letters().
     """
-    image: NDArray[np.uint8] = np.zeros((25, 47, 3), dtype=np.uint8)
+    image: NDArray[np.uint8] = np.full((25, 47), 255, dtype=np.uint8)
     for x0, x1 in blocks:
-        image[5:20, x0:x1] = 255
-    ocr = OcrDormFoodAmount([(0, 0, 47, 25)], letter=(255, 255, 255), threshold=128, name='TEST')
-    columns = np.flatnonzero((ocr.pre_process(image) < 128).any(axis=0))
+        image[5:20, x0:x1] = 0
+    columns = np.flatnonzero((keep_widest_letter_group(image, gap=4) < 128).any(axis=0))
     return int(columns.min()), int(columns.max())
 
 

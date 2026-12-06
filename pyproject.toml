@@ -93,3 +93,32 @@ include = [
 [tool.ruff.lint]
 # Pyflakes, syntax errors, bugbear, pylint errors, import order, syntax of current Python
 select = ["F", "E9", "B", "PLE", "I", "UP"]
+
+# Type checking, read by Pylance in the editor and by dev_tools/check_types.py (doc/governance
+# ADR 0005). Files this fork added are strict; upstream ALAS code keeps basic checks so its
+# untyped style does not flood the editor. A new Python file goes into `strict` with its commit,
+# check_types.py fails on an added file that is missing here.
+[tool.pyright]
+pythonVersion = "3.15"
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "basic"
+# Optional native and Windows-only modules are missing on some machines
+reportMissingImports = "warning"
+reportMissingModuleSource = "none"
+strict = [
+    "deploy/Windows/sync-control.py",
+    "dev_tools/check_types.py",
+    "dev_tools/fake_worker.py",
+    "dev_tools/soak_probe.py",
+    "module/config/lock.py",
+    "module/control",
+    "module/device/method/lz4_block.py",
+    "module/device/platform/serial_fallback.py",
+    "module/ocr/crnn.py",
+    "module/ocr/letters.py",
+    "tests/control",
+    "tests/device/test_lz4_block.py",
+    "tests/dorm",
+    "tests/ocr/test_al_ocr.py",
+]

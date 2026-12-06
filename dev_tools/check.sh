@@ -38,7 +38,7 @@ for group in "${groups[@]}"; do
         )
         ;;
     py)
-        step "Python: lock and requirements.txt up to date, ruff on owned code, strict types on changed lines, tests"
+        step "Python: lock and requirements.txt up to date, ruff on owned code, strict types on added files, tests"
         uv lock --check
         if ! uv export -q --frozen --no-dev --no-hashes --no-annotate --no-header \
             | diff -u <(grep -v '^#' requirements.txt) - >&2; then
@@ -46,7 +46,7 @@ for group in "${groups[@]}"; do
             exit 1
         fi
         uvx ruff@0.17.6 check .
-        # Strict pyright on every line changed from upstream, against a shrinking baseline (ADR 0005)
+        # Strict pyright on the files this fork added, against a shrinking baseline (ADR 0005)
         uv run python dev_tools/check_types.py
         # tests/island*: need the screenshot collection, which is not in the repository
         uv run pytest -q -p no:cacheprovider tests/control tests/ocr tests/device tests/os \
