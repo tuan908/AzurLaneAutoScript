@@ -51,6 +51,15 @@ class Filter:
         string = re.sub(r'[ \t\r\n]', '', string)
         string = re.sub(r'[＞﹥›˃ᐳ❯]', '>', string)
         string = re.sub(r'[‐‑‒–—―−－﹣﹘⁃]', '-', string)
+        string = re.sub(r'[＜﹤‹˂ᐸ❮]', '<', string)
+        if '<' in string:
+            if '>' in string:
+                logger.warning(f'Filter mixes ">" and "<", use ">" only: {string}')
+            else:
+                # "a < b < c" means c is preferred, the same as "c > b > a"
+                reversed_string = '>'.join(reversed(string.split('<')))
+                logger.warning(f'Filter uses "<", read as: {reversed_string}')
+                string = reversed_string
         self.filter_raw = string.split('>')
         self.filter = [self.parse_filter(f) for f in self.filter_raw]
 
