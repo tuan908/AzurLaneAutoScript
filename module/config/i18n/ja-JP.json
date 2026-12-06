@@ -722,7 +722,7 @@
     },
     "Event": {
       "name": "Campaign.Event.name",
-      "help": "Campaign.Event.help",
+      "help": "選べる軽量化海域復刻は、先にアズールレーンで復刻イベントを開始してください。ALAS が自動で認識します。\n最新のイベントが自動で選択されます。",
       "campaign_main": "campaign_main",
       "coalition_20230323": "星霜海嵐",
       "coalition_20240627": "リトル学園へようこそ",

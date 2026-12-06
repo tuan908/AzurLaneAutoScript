@@ -141,11 +141,8 @@ class EquipmentChange(Equipment):
 
         self.equipping_set(False)
 
-        res = cv2.matchTemplate(self.device.screenshot(), np.array(
-            self.equipment_list[index]), cv2.TM_CCOEFF_NORMED)
-        _, sim, _, point = cv2.minMaxLoc(res)
-
-        if sim > SIM_VALUE:
+        point = self._match_equipment(index)
+        if point is not None:
             self._equip_equipment(point)
             return
 
@@ -160,11 +157,8 @@ class EquipmentChange(Equipment):
             if self.appear(EQUIP_CONFIRM, offset=(20, 20), interval=2):
                 self.device.click(BACK_ARROW)
                 continue
-            res = cv2.matchTemplate(self.device.screenshot(), np.array(
-                self.equipment_list[index]), cv2.TM_CCOEFF_NORMED)
-            _, sim, _, point = cv2.minMaxLoc(res)
-
-            if sim > SIM_VALUE:
+            point = self._match_equipment(index)
+            if point is not None:
                 self._equip_equipment(point)
                 break
             if self.appear(EQUIPMENT_SCROLL_BOTTOM):
@@ -173,3 +167,12 @@ class EquipmentChange(Equipment):
                 break
 
         return
+
+    def _match_equipment(self, index):
+        image = self.device.screenshot()
+        template = self.equipment_list[index]
+        result = cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED)
+        _, similarity, _, point = cv2.minMaxLoc(result)
+        if similarity > SIM_VALUE:
+            return point
+        return None

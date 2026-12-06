@@ -4,15 +4,13 @@
     "reportUnknownParameterType": 1
   },
   "dev_tools/soak_probe.py": {
-    "reportArgumentType": 3,
-    "reportMissingParameterType": 147,
+    "reportMissingParameterType": 125,
     "reportPrivateUsage": 1,
-    "reportUnknownArgumentType": 244,
-    "reportUnknownLambdaType": 8,
-    "reportUnknownMemberType": 334,
-    "reportUnknownParameterType": 154,
-    "reportUnknownVariableType": 244,
-    "reportUntypedNamedTuple": 1
+    "reportUnknownArgumentType": 209,
+    "reportUnknownLambdaType": 4,
+    "reportUnknownMemberType": 269,
+    "reportUnknownParameterType": 126,
+    "reportUnknownVariableType": 185
   },
   "module/config/lock.py": {
     "reportAssignmentType": 1,
@@ -136,14 +134,14 @@
   "tests/control/test_soak_probe.py": {
     "reportArgumentType": 4,
     "reportIncompatibleMethodOverride": 1,
-    "reportMissingParameterType": 107,
+    "reportMissingParameterType": 99,
     "reportOperatorIssue": 5,
     "reportOptionalSubscript": 1,
     "reportPossiblyUnboundVariable": 1,
-    "reportUnknownArgumentType": 115,
+    "reportUnknownArgumentType": 112,
     "reportUnknownLambdaType": 11,
-    "reportUnknownMemberType": 198,
-    "reportUnknownParameterType": 100,
+    "reportUnknownMemberType": 191,
+    "reportUnknownParameterType": 95,
     "reportUnknownVariableType": 99,
     "reportUntypedNamedTuple": 2
   },

@@ -1,34 +1,3 @@
-# docker build -t hgjazhgj/alas:latest .
-# docker run -v ${PWD}:/app/AzurLaneAutoScript -p 22267:22267 --name alas -it --rm hgjazhgj/alas
-
-FROM python:3.7-slim-bookworm
-
-WORKDIR /app/AzurLaneAutoScript
-
-COPY requirements.txt /tmp/requirements.txt
-
-# python:3.7-slim is based on debian:12, apt source from https://developer.aliyun.com/mirror/debian
-RUN echo "\
-deb https://mirrors.aliyun.com/debian/ bookworm main non-free contrib\n\
-deb-src https://mirrors.aliyun.com/debian/ bookworm main non-free contrib\n\
-deb https://mirrors.aliyun.com/debian-security/ bookworm-security main\n\
-deb-src https://mirrors.aliyun.com/debian-security/ bookworm-security main\n\
-deb https://mirrors.aliyun.com/debian/ bookworm-updates main non-free contrib\n\
-deb-src https://mirrors.aliyun.com/debian/ bookworm-updates main non-free contrib" \
-> /etc/apt/sources.list \
- && apt update \
- && apt install -y git adb libgomp1 openssh-client \
- && apt install -y build-essential pkg-config \
- && apt install -y libavformat-dev libavcodec-dev libavdevice-dev \
- && apt install -y libavutil-dev libswscale-dev libswresample-dev libavfilter-dev \
- && git config --global --add safe.directory '*' \
- && ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime \
- && echo 'Asia/Shanghai' > /etc/timezone \
- && pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple \
- && pip install Cython==0.29.37 \
- && pip install av==10.0.0 --no-build-isolation \
- && pip install -r /tmp/requirements.txt \
- && rm /tmp/requirements.txt \
- && rm -r ~/.cache/pip
-
-CMD python gui.py
+# Compatibility entry point for the retired legacy Docker launcher.
+FROM busybox:1.37
+ENTRYPOINT ["/bin/sh", "-c", "echo 'The legacy ALAS Docker launcher is retired on this fork. Use start-control.vbs on Windows or see doc/modernization/operations.md.' >&2; exit 1"]

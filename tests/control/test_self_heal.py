@@ -2,8 +2,18 @@
 import sys
 import threading
 import types
+from unittest.mock import Mock
 
+import numpy as np
 import pytest
+
+from module.base import timer
+from module.exception import GamePageUnknownError, GameStuckError
+from module.raid.assets import RPG_BACK
+from module.ui.assets import BACK_ARROW, SHOP_BACK_ARROW
+from module.ui.page import Page, page_main, page_reward
+from module.ui.ui import EVENT_BULLETIN_BACK, UI
+from module.ui_white.assets import BACK_ARROW_WHITE
 
 
 class TaskEnd(Exception):
@@ -148,6 +158,129 @@ def test_unknown_page_counter_resets_after_success(alas):
     script_alas = make([("Commission", unknown()), ("Dorm", None), ("Commission", unknown()), ("Dorm", None)])
     loop_until_done(script_alas)
     assert log.count(("call", "Restart")) == 2
+
+
+@pytest.mark.parametrize(("arrow", "recover"), [
+    (BACK_ARROW, True),
+    (BACK_ARROW_WHITE, True),
+    (SHOP_BACK_ARROW, True),
+    (RPG_BACK, True),
+    (BACK_ARROW, False),
+    (None, False),
+])
+def test_unknown_ui_tries_visible_back_once(monkeypatch, arrow, recover):
+    ui = object.__new__(UI)
+    ui.config = types.SimpleNamespace(Emulator_ControlMethod="ADB", Emulator_ScreenshotMethod="ADB", SERVER="en")
+    ui.interval_timer = {}
+    ui.ui_additional = Mock(return_value=False)
+    unknown = np.zeros((720, 1280, 3), dtype=np.uint8)
+    known = unknown.copy()
+    ui.ui_page_appear = Mock(side_effect=lambda page: page is page_main and ui.device.image is known)
+    if arrow is not None:
+        arrow.ensure_template()
+        left, top, right, bottom = arrow.area
+        unknown[top:bottom, left + 4:right + 4] = arrow.image
+
+    now = 1
+    monkeypatch.setattr(timer, "time", lambda: now)
+
+    def screenshot():
+        nonlocal now
+        now += 1
+        if recover and ui.device.click.called:
+            ui.device.image = known
+
+    ui.device = types.SimpleNamespace(image=unknown, has_cached_image=True, screenshot=screenshot,
+                                      app_is_running=Mock(return_value=True), get_orientation=Mock(),
+                                      stuck_record_add=Mock(), click=Mock())
+
+    if recover:
+        assert ui.ui_get_current_page() is page_main
+        assert ui.ui_current is page_main
+    else:
+        with pytest.raises(GamePageUnknownError):
+            ui.ui_get_current_page()
+
+    if arrow is not None:
+        ui.device.click.assert_called_once_with(arrow)
+        assert arrow.button == arrow._button
+    else:
+        ui.device.click.assert_not_called()
+
+
+def test_reward_navigation_backs_out_of_event_bulletin():
+    ui = object.__new__(UI)
+    ui.config = types.SimpleNamespace(SERVER="en")
+    ui.interval_timer = {}
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    EVENT_BULLETIN_BACK.ensure_template()
+    left, top, right, bottom = EVENT_BULLETIN_BACK.area
+    frame[top:bottom, left:right] = EVENT_BULLETIN_BACK.image
+    ui.device = types.SimpleNamespace(image=frame, stuck_record_add=Mock(), click=Mock())
+    ui.device.screenshot = Mock(side_effect=lambda: setattr(ui.device, "image", None))
+    ui.ui_page_appear = Mock(side_effect=lambda page, offset: page is page_reward and ui.device.image is None)
+    ui.ui_page_os_popups = Mock(return_value=False)
+    ui.handle_popup_confirm = Mock(return_value=False)
+    ui.handle_urgent_commission = Mock(return_value=False)
+
+    def appear(button, *args, **kwargs):
+        return button is EVENT_BULLETIN_BACK and UI.appear(ui, button, *args, **kwargs)
+
+    ui.appear = appear
+    ui.ui_goto(page_reward)
+
+    ui.device.click.assert_called_once_with(EVENT_BULLETIN_BACK)
+    assert EVENT_BULLETIN_BACK.button == (20, 26, 85, 62)
+    assert ui.ui_current is page_reward
+
+
+@pytest.mark.parametrize(("arrow", "recognized", "recover"), [
+    (BACK_ARROW_WHITE, False, True),
+    (SHOP_BACK_ARROW, False, False),
+    (BACK_ARROW, True, False),
+    (None, False, False),
+])
+def test_navigation_backs_out_of_unknown_screen_once(monkeypatch, arrow, recognized, recover):
+    ui = object.__new__(UI)
+    ui.config = types.SimpleNamespace(SERVER="en")
+    ui.interval_timer = {}
+    ui.ui_additional = Mock(return_value=False)
+    frame = np.zeros((720, 1280, 3), dtype=np.uint8)
+    if arrow is not None:
+        arrow.ensure_template()
+        left, top, right, bottom = arrow.area
+        frame[top:bottom, left:right] = arrow.image
+    ui.device = types.SimpleNamespace(image=frame, stuck_record_add=Mock(), click=Mock())
+    ui.ui_page_appear = Mock(side_effect=lambda page, **_: (
+        ui.device.image is None if page is page_reward else recognized and page is page_main
+    ))
+    now = 1
+    monkeypatch.setattr(timer, "time", lambda: now)
+
+    def screenshot():
+        nonlocal now
+        now += 1
+        if recover and ui.device.click.called:
+            ui.device.image = None
+        if now > 55:
+            raise GameStuckError("Screenshot watchdog")
+
+    ui.device.screenshot = screenshot
+    try:
+        if recover:
+            ui.ui_goto(page_reward)
+            assert ui.ui_current is page_reward
+        else:
+            with pytest.raises(GameStuckError, match="Screenshot watchdog"):
+                ui.ui_goto(page_reward)
+    finally:
+        Page.clear_connection()
+
+    if arrow is not None and not recognized:
+        ui.device.click.assert_called_once_with(arrow)
+        assert arrow.button == arrow._button
+    else:
+        ui.device.click.assert_not_called()
 
 
 def test_restart_failing_three_times_exits_to_retry_later(alas):

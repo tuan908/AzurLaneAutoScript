@@ -106,6 +106,9 @@ typeCheckingMode = "basic"
 # Optional native and Windows-only modules are missing on some machines
 reportMissingImports = "warning"
 reportMissingModuleSource = "none"
+# @Config.when picks one of several same-named methods at runtime by config.
+# Pyright cannot see that, so upstream code turns the rule off. Strict files keep it.
+reportRedeclaration = "none"
 strict = [
     "deploy/Windows/sync-control.py",
     "dev_tools/check_types.py",
@@ -121,4 +124,5 @@ strict = [
     "tests/device/test_lz4_block.py",
     "tests/dorm",
     "tests/ocr/test_al_ocr.py",
+    "tests/test_performance_paths.py",
 ]

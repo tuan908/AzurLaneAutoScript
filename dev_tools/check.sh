@@ -50,7 +50,8 @@ for group in "${groups[@]}"; do
         uv run python dev_tools/check_types.py
         # tests/island*: need the screenshot collection, which is not in the repository
         uv run pytest -q -p no:cacheprovider tests/control tests/ocr tests/device tests/os \
-            tests/shop_event tests/equipment tests/meowfficer tests/testing tests/dev_tools tests/dorm
+            tests/shop_event tests/equipment tests/meowfficer tests/testing tests/dev_tools tests/dorm tests/campaign \
+            tests/test_performance_paths.py
         ;;
     ui)
         step "dashboard: types, lint, format, unit, architecture and component tests, end-to-end tests"

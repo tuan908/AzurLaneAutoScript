@@ -29,6 +29,10 @@ worker running. The headless server honors the ALAS deploy password and startup 
 The API uses the password as a bearer token when configured. The launcher always binds to
 127.0.0.1. The PyWebIO GUI (`gui.py`) and its updater are gone; the dashboard is the only UI.
 
+The legacy Docker, Compose and Electron launchers are retired on this fork. Their
+entry points direct users to the maintained Windows launcher. Use the upstream
+installation if you depend on those legacy launchers.
+
 `start-control.bat` runs `uv sync` and then `alasd\bin\alasd.exe`, the Go control server.
 Build it in WSL with `alasd/build.sh`; `deploy/Windows/sync-from-wsl.sh` builds and copies it.
 
@@ -69,6 +73,10 @@ and latency on an isolated no-password control server with:
 ```bat
 .venv\Scripts\python.exe dev_tools\soak_probe.py --url http://127.0.0.1:22267/api/v1/health/details --out log\soak-final.csv --interval 60 --duration 259200
 ```
+
+The probe includes the `alasd` process, its Python sidecar and its workers. On
+Windows, Python subprocesses behind the virtual environment redirector appear
+as descendant rows, and each worker is counted once.
 
 ## Fake-worker browser smoke
 

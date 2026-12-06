@@ -22,6 +22,11 @@ from module.ui.page import Page, page_academy, page_campaign, page_event, page_m
 from module.ui_white.assets import *
 
 
+EVENT_BULLETIN_BACK = Button(
+    area=(365, 44, 646, 118), color=(), button=(20, 26, 85, 62),
+    file='./assets/en/ui/EVENT_BULLETIN_BACK.png',
+)
+
 class UI(InfoHandler):
     ui_current: Page
 
@@ -154,6 +159,16 @@ class UI(InfoHandler):
         else:
             return self.appear(check_button, offset=offset)
 
+    def _ui_try_back(self):
+        for button in (BACK_ARROW, BACK_ARROW_WHITE, SHOP_BACK_ARROW, RPG_BACK):
+            try:
+                if self.appear_then_click(button, offset=(10, 10), similarity=0.9):
+                    logger.info(f'Unknown UI recovery: used {button}, checking the next screen')
+                    return True
+            finally:
+                button.clear_offset()
+        return False
+
     def ui_get_current_page(self, skip_first_screenshot=True):
         """
         Args:
@@ -176,6 +191,7 @@ class UI(InfoHandler):
 
         orientation_timer = Timer(5)
 
+        back_attempted = False
         timeout = Timer(10, count=20).start()
         while 1:
             if skip_first_screenshot:
@@ -184,10 +200,6 @@ class UI(InfoHandler):
                     self.device.screenshot()
             else:
                 self.device.screenshot()
-
-            # End
-            if timeout.reached():
-                break
 
             # Known pages
             for page in Page.iter_pages():
@@ -220,6 +232,13 @@ class UI(InfoHandler):
                 self.device.get_orientation()
                 orientation_timer.reset()
 
+            if not timeout.reached():
+                continue
+            if back_attempted or not self._ui_try_back():
+                break
+            back_attempted = True
+            timeout.reset()
+
         # Unknown page, need manual switching
         logger.warning("Unknown ui page")
         logger.attr("EMULATOR__SCREENSHOT_METHOD", self.config.Emulator_ScreenshotMethod)
@@ -245,6 +264,8 @@ class UI(InfoHandler):
         self.interval_clear(list(Page.iter_check_buttons()))
 
         logger.hr(f"UI goto {destination}")
+        back_attempted = False
+        recovery_timer = Timer(10, count=20).start()
         while 1:
             GOTO_MAIN.clear_offset()
             if skip_first_screenshot:
@@ -272,11 +293,19 @@ class UI(InfoHandler):
                     clicked = True
                     break
             if clicked:
+                recovery_timer.reset()
                 continue
 
             # Additional
             if self.ui_additional():
+                recovery_timer.reset()
                 continue
+
+            if not back_attempted and recovery_timer.reached():
+                recovery_timer.reset()
+                # The normal route checks skip disconnected pages and throttle recent matches.
+                if not any(self.ui_page_appear(page=page) for page in Page.iter_pages() if page.check_button is not None):
+                    back_attempted = self._ui_try_back()
 
         # Reset connection
         Page.clear_connection()
@@ -374,6 +403,10 @@ class UI(InfoHandler):
         """
         Handle popups appear at page_main, page_reward
         """
+        if self.config.SERVER == 'en' and self.appear_then_click(
+                EVENT_BULLETIN_BACK, offset=(6, 6), similarity=0.9, interval=3):
+            return True
+
         # Guild popup
         if self.handle_guild_popup_cancel():
             return True

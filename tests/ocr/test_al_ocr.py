@@ -33,3 +33,26 @@ def test_single_line_equals_batch_of_one():
 
 def test_empty_batch():
     assert OCR_MODEL.azur_lane.atomic_ocr_for_single_lines([]) == []
+
+
+def test_repeated_batch_cache_respects_alphabet_and_caller_mutation(monkeypatch):
+    model = OCR_MODEL.azur_lane
+    model._ensure_loaded()
+    original = model._model.forward
+    calls = []
+
+    def forward(data):
+        calls.append(data.shape)
+        return original(data)
+
+    monkeypatch.setattr(model, '_last_batch', None)
+    monkeypatch.setattr(model._model, 'forward', forward)
+    batch = IMAGES[:1]
+    result = model.atomic_ocr_for_single_lines(batch)
+    assert result == [list('1254S')]
+    result[0].clear()
+    assert model.atomic_ocr_for_single_lines([batch[0].copy()]) == [list('1254S')]
+    assert len(calls) == 1
+    assert model.atomic_ocr_for_single_lines(batch, '0123456789') == [list('1254')]
+    model.atomic_ocr_for_single_lines([batch[0].copy() ^ 1], '0123456789')
+    assert len(calls) == 3

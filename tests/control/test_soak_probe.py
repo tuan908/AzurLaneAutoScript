@@ -12,6 +12,7 @@ import sys
 import threading
 import time
 from collections import namedtuple
+from collections.abc import Iterable
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
@@ -86,7 +87,9 @@ class PosixProc(FakeProc):
         return 17
 
 
-def snap(pid, ppid=None, name='python.exe', cmdline=None, create_time=1000.0, listen=(), files=(), status=''):
+def snap(pid: int, ppid: int | None = None, name: str = 'python.exe', cmdline: Iterable[str] | None = None,
+         create_time: float = 1000.0, listen: Iterable[int] = (), files: Iterable[str] = (),
+         status: str = '') -> soak_probe.ProcSnapshot:
     return make_snapshot(pid, ppid, name, cmdline or ['python.exe'], create_time, listen, files, status)
 
 
@@ -262,6 +265,36 @@ def test_classify_no_reload_tree():
     assert roles[102] == ('sync_manager', '', 100)
     assert roles[103] == ('worker', 'alas', 100)
     assert 'gui_launcher' not in {r for r, _, _ in roles.values()}
+
+
+def test_classify_alasd_and_windows_python_redirectors() -> None:
+    server = snap(100, 1, 'alasd.exe', ['alasd.exe', '-port=22270', '-key', 'test-value'], 1000.0)
+    worker = ['python.exe', '-m', 'module.control.worker', 'main', 'loop']
+    sidecar = ['python.exe', '-m', 'module.control.sidecar']
+    snaps = [
+        server,
+        snap(101, 100, 'python.exe', sidecar, 1001.0),
+        snap(102, 101, 'python.exe', sidecar, 1002.0),
+        snap(103, 100, 'python.exe', worker, 1003.0),
+        snap(104, 103, 'python.exe', worker, 1004.0),
+    ]
+    memory = soak_probe.RoleMemory()
+    roles = classify(snaps, 22267, memory=memory)
+    assert roles == {
+        100: ('server', '', 100),
+        101: ('sidecar', '', 100),
+        102: ('python_descendant', '', 100),
+        103: ('worker', 'main', 100),
+        104: ('python_descendant', '', 100),
+    }
+    assert soak_probe.tree_python_pids(snaps) == set()
+    assert soak_probe.gui_options(server.cmdline) == {'port': 22270}
+    assert soak_probe.format_cmdline(server) == 'alasd.exe -port=22270 -key ***'
+    sampler = soak_probe.Sampler(None, 'log')
+    assert sampler.endpoint(snaps, {'WebuiPort': 22300}) == (
+        'http://127.0.0.1:22270/api/v1/health/details', 22270, False)
+    assert classify(snaps[1:], memory=memory)[103] == ('worker', 'main', 100)
+    assert memory.orphans == {101, 103}
 
 
 def test_classify_server_fallback_without_listener():

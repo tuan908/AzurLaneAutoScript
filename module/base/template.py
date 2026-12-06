@@ -80,7 +80,7 @@ class Template(Resource):
             if self.is_gif:
                 self._image_luma = []
                 for image in self.image:
-                    luma = rgb2luma(image)
+                    luma = rgb2luma(image) if image.ndim == 3 else image
                     self.image_luma.append(luma)
             else:
                 self._image_luma = rgb2luma(self.image)
@@ -129,7 +129,8 @@ class Template(Resource):
             image = cv2.resize(image, None, fx=scaling, fy=scaling)
 
         if self.is_gif:
-            for template in self.image:
+            # GIF decoders can return RGB frames even for grayscale artwork.
+            for template in self.image_luma if image.ndim == 2 else self.image:
                 res = cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED)
                 _, sim, _, _ = cv2.minMaxLoc(res)
                 # print(self.file, sim)
@@ -262,7 +263,7 @@ class Template(Resource):
         raw = image
         if self.is_gif:
             result = []
-            for template in self.image:
+            for template in self.image_luma if image.ndim == 2 else self.image:
                 res = cv2.matchTemplate(image, template, cv2.TM_CCOEFF_NORMED)
                 res = np.array(np.where(res > similarity)).T[:, ::-1].tolist()
                 result += res

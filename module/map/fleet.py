@@ -1,4 +1,4 @@
-import itertools
+from heapq import heappop, heappush
 
 import numpy as np
 
@@ -1024,38 +1024,65 @@ class Fleet(Camera, AmbushHandler):
         Returns:
             SelectedGrids:
         """
-        if fleet is not None and fleet != self.fleet_current_index:
-            backup = self.fleet_current_index
-            self.fleet_current_index = fleet
-            self.find_path_initial()
-        else:
-            backup = None
-
-        if grid.is_accessible:
-            if backup is not None:
-                self.fleet_current_index = backup
+        current = self.fleet_current_index
+        switched = fleet is not None and fleet != current
+        try:
+            if switched:
+                self.fleet_current_index = fleet
                 self.find_path_initial()
-            return SelectedGrids([])
+            if grid.is_accessible:
+                return SelectedGrids([])
 
-        enemies = self.map.select(is_enemy=True)
-        logger.info(f'Potential enemy roadblocks: {enemies}')
-        for repeat in range(1, enemies.count + 1):
-            for select in itertools.product(enemies, repeat=repeat):
-                for block in select:
+            enemies = self.map.select(is_enemy=True)
+            logger.info(f'Potential enemy roadblocks: {enemies}')
+            blocks = self._search_roadblocks(grid.location, enemies)
+            if blocks is None:
+                logger.warning('Enemy roadblock try exhausted.')
+                return None
+
+            # Callers use costs calculated with these roadblocks temporarily cleared.
+            if not switched:
+                for block in blocks:
                     block.is_enemy = False
+                try:
+                    self.find_path_initial()
+                finally:
+                    for block in blocks:
+                        block.is_enemy = True
+            logger.info(f'Enemy roadblock: {blocks}')
+            return blocks
+        finally:
+            if switched:
+                self.fleet_current_index = current
                 self.find_path_initial()
-                for block in select:
-                    block.is_enemy = True
 
-                if grid.is_accessible:
-                    select = SelectedGrids(list(select))
-                    logger.info(f'Enemy roadblock: {select}')
-                    if backup is not None:
-                        self.fleet_current_index = backup
-                        self.find_path_initial()
-                    return select
-
-        logger.warning('Enemy roadblock try exhausted.')
+    def _search_roadblocks(self, destination, enemies):
+        # Minimize the number of cleared enemies, then prefer their original iteration order.
+        ranks = {g.location: 1 << (enemies.count - i - 1) for i, g in enumerate(enemies)}
+        start = self.fleet_current or self.fleet_1_location or self.fleet_2_location
+        if start not in self.map:
+            return None
+        queue = [(0, 0, start)]
+        best = {start: (0, 0)}
+        while queue:
+            count, rank, location = heappop(queue)
+            if best[location] != (count, rank):
+                continue
+            if location == destination:
+                return SelectedGrids([g for g in enemies if -rank & ranks[g.location]])
+            for neighbor in self.map.grid_connection[location]:
+                grid = self.map[neighbor]
+                if grid.is_land or grid.is_mechanism_block:
+                    continue
+                if neighbor == destination or grid.is_sea:
+                    score = (count, rank)
+                elif grid.is_enemy and not (grid.is_siren or grid.is_fortress or grid.is_boss):
+                    score = (count + 1, rank - ranks[neighbor])
+                else:
+                    continue
+                if neighbor not in best or score < best[neighbor]:
+                    best[neighbor] = score
+                    heappush(queue, (*score, neighbor))
 
     def catch_camera_repositioning(self, destination):
         """

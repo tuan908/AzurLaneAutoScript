@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.optimize import linear_sum_assignment
 
 from module.base.utils import node2location
 from module.map_detection.grid_info import GridInfo
@@ -110,16 +111,6 @@ def random_direction(direction):
     return (x, y)
 
 
-def combine(before, after, limit):
-    after += [limit]
-    for b in before:
-        for a in after:
-            index = b + [a]
-            match = [m for m in index if m < limit]
-            if len(set(match)) == len(match):
-                yield index
-
-
 def match_movable(before, spawn, after, fleets, fleet_step=2):
     """
     Args:
@@ -145,42 +136,42 @@ def match_movable(before, spawn, after, fleets, fleet_step=2):
     after_len = len(after)
     before = before + spawn
     after = after + fleets
-    x = len(after)
-    y = len(before)
-    distance = np.ones((y, x), dtype=int) * base_weight
-    for i1, g1 in enumerate(before):
-        for i2, g2 in enumerate(after):
-            distance[i1, i2] = fleet_step - sum(abs(np.subtract(g1, g2)))
-
+    if not before or not after:
+        return [], []
+    y, x = len(before), len(after)
+    distance = fleet_step - np.abs(np.asarray(before)[:, None] - np.asarray(after)).sum(axis=2)
     distance[distance < 0] = base_weight
     distance[before_len:, :] += encourage_weight
     distance[:, after_len:] += encourage_weight
-    distance = np.maximum(distance, base_weight)
-    # print(distance)
-    # [[-100    1    1    0 -100]
-    #  [-100 -100    1    0 -100]
-    #  [-100 -100    0    1 -100]
-    #  [-100 -100 -100 -100    1]
-    #  [-100 -100 -100 -100 -100]]
 
-    permutations = [[]]
+    # Each source can stay unmatched. Real destinations can only be used once.
+    weights = np.where(distance >= encourage_weight, distance, base_weight - 1)
+    weights = np.pad(weights, ((0, 0), (0, y)), constant_values=base_weight)
+    columns = np.minimum(np.arange(x + y), x)
+    weights = weights * (x * y + 1) - columns
+    rows, chosen = linear_sum_assignment(weights, maximize=True)
+    # Penalize the chosen pairs to detect equal optima, treating dummy columns alike.
+    same_pairs = columns == columns[chosen, None]
+    _, alternate = linear_sum_assignment(weights * (y + 1) - same_pairs, maximize=True)
+    if (not np.array_equal(columns[chosen], columns[alternate])
+            and weights[rows, chosen].sum() == weights[rows, alternate].sum()):
+        chosen = _match_movable_tied(distance, base_weight, encourage_weight)
+    return ([b for b, j in zip(before, chosen) if j < x], [after[j] for j in chosen if j < x])
+
+
+def _match_movable_tied(distance, base_weight, encourage_weight):
+    # shortcut: retain legacy ordering for equal optima until tie-breaking is specified.
+    y, x = distance.shape
+    permutations = np.empty((1, 0), dtype=np.intp)
     for row in distance:
-        match = np.where(row >= encourage_weight)[0].tolist()
-        permutations = list(combine(permutations, match, limit=x))
-        if not len(permutations):
-            permutations = [[x]]
+        allowed = np.append(np.flatnonzero(row >= encourage_weight), x)
+        unused = np.ones((len(permutations), x + 1), dtype=bool)
+        unused[np.arange(len(permutations))[:, None], permutations] = False
+        unused[:, x] = True
+        prefixes, columns = np.nonzero(unused[:, allowed])
+        permutations = np.column_stack((permutations[prefixes], allowed[columns]))
 
-    if len(permutations) == 0 or len(permutations[0]) == 0:
-        return [], []
-    else:
-        permutations = np.array(permutations)
-        permutations = permutations[np.argsort(np.sum(permutations, axis=1))]
-        distance = np.pad(distance, ((0, 0), (0, 1)), mode='constant', constant_values=base_weight)
-        index_x = permutations
-        index_y = list(range(y)) * int(index_x.shape[0])
-        match = distance[index_y, index_x.ravel()].reshape(-1, y)
-        match = np.sum(match, axis=1)
-        best_match = permutations[int(np.argmax(match))]
-        before = [before[index] for index, match in enumerate(best_match) if match < x]
-        after = [after[index] for index in best_match if index < x]
-        return before, after
+    order = np.argsort(permutations.sum(axis=1))
+    distance = np.pad(distance, ((0, 0), (0, 1)), constant_values=base_weight)
+    scores = distance[np.arange(y), permutations].sum(axis=1)
+    return permutations[order[np.argmax(scores[order])]]

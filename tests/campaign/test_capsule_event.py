@@ -3,9 +3,12 @@ import os
 from datetime import datetime
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
+from PIL import Image
 
 from alas import AzurLaneAutoScript
+from module.base.template import Template
 from module.campaign.campaign_base import CampaignBase
 from module.campaign.campaign_event import CampaignEvent
 from module.campaign.run import CampaignRun
@@ -22,6 +25,30 @@ CAPSULE_DECEMBER = 'event_20261203_cn'
 CAPSULES = (CAPSULE, CAPSULE_DECEMBER)
 SELECTED = 'event_20250814_cn'
 NEW_SELECTED = 'event_20251218_cn'
+
+
+@pytest.mark.parametrize('server', ['cn', 'en', 'jp', 'tw'])
+def test_animated_stage_badge_matches_grayscale_search(server):
+    template = Template(f'./assets/{server}/template/TEMPLATE_STAGE_CLEAR_20240725.gif')
+    with Image.open(template.file) as gif:
+        badge = np.array(gif.convert('L'))
+    height, width = badge.shape
+    image = np.zeros((height + 20, width + 20), dtype=np.uint8)
+    image[10:10 + height, 10:10 + width] = badge
+
+    matches = template.match_multi(image, similarity=0.99)
+    assert any(button.area == (10, 10, 10 + width, 10 + height) for button in matches)
+
+
+@pytest.mark.parametrize('asset', ['TEMPLATE_OS_Meowfficer', 'TEMPLATE_SIREN_Akashi'])
+@pytest.mark.parametrize('server', ['cn', 'en', 'jp', 'tw'])
+def test_animated_siren_badge_matches_grayscale_search(server, asset):
+    template = Template(f'./assets/{server}/template/{asset}.gif')
+    with Image.open(template.file) as gif:
+        badge = np.array(gif.convert('L'))
+    image = np.pad(badge, 5)
+
+    assert template.match(image, similarity=0.99)
 
 
 class Config(ManualConfig, GeneratedConfig):

@@ -25,6 +25,7 @@ class Screenshot(Adb, WSA, DroidCast, AScreenCap, Scrcpy, NemuIpc, LDOpenGL):
     _screen_size_checked = False
     _screen_black_checked = False
     _minicap_uninstalled = False
+    _dedithered_frame = None
     _screenshot_interval = Timer(0.1)
     _last_save_time = {}
     image: np.ndarray
@@ -65,8 +66,9 @@ class Screenshot(Adb, WSA, DroidCast, AScreenCap, Scrcpy, NemuIpc, LDOpenGL):
             self.image = method()
 
             if self.config.Emulator_ScreenshotDedithering:
-                # This will take 40-60ms
-                cv2.fastNlMeansDenoising(self.image, self.image, h=17, templateWindowSize=1, searchWindowSize=2)
+                self.image = self._dedither(self.image)
+            else:
+                self._dedithered_frame = None
             self.image = self._handle_orientated_image(self.image)
 
             if self.config.Error_SaveError:
@@ -78,6 +80,17 @@ class Screenshot(Adb, WSA, DroidCast, AScreenCap, Scrcpy, NemuIpc, LDOpenGL):
                 continue
 
         return self.image
+
+    def _dedither(self, image):
+        cached = self._dedithered_frame
+        if cached is not None:
+            raw, filtered = cached
+            if raw.shape == image.shape and raw.dtype == image.dtype and cv2.norm(raw, image, cv2.NORM_INF) == 0:
+                return filtered.copy()
+
+        filtered = cv2.fastNlMeansDenoising(image, h=17, templateWindowSize=1, searchWindowSize=2)
+        self._dedithered_frame = (image.copy(), filtered.copy())
+        return filtered
 
     @property
     def has_cached_image(self):

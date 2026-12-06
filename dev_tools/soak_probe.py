@@ -3,8 +3,8 @@ Soak probe for the ALAS reliability baseline (modernization slice P0.1).
 
 Every ``--interval`` seconds, append rows to one CSV file describing:
 
-- ``proc``  one row per process of interest: the gui.py launcher, the uvicorn
-  server, the multiprocessing SyncManager, every ALAS worker (with its instance
+- ``proc``  one row per process of interest: alasd and its Python sidecar, or the
+  legacy gui.py launcher, uvicorn and SyncManager, every ALAS worker (with its instance
   name), Electron main / renderer / other processes, MuMu processes, plus any
   ``--extra-pattern`` / ``--pid`` targets. Columns: RSS, VMS, threads, handles
   (Windows) or fds (POSIX), CPU percent since the previous sample.
@@ -28,8 +28,8 @@ Short check run (10 minutes, every 10 s):
     toolkit\\python.exe dev_tools\\soak_probe.py --duration 600 --interval 10
 
 Notes:
-- The GUI address is taken from the running gui.py command line (Electron
-  passes ``--port <WebuiPort>``), else from config/deploy.yaml over
+- The address is taken from the running alasd or gui.py command line. For
+  legacy GUI processes it also uses config/deploy.yaml over
   deploy/template, else 127.0.0.1:22267. ``--url`` overrides it.
 - Open file handles (used to recognise workers by their log file) are read in a
   short-lived helper process with a hard timeout: psutil's Windows handle lookup
@@ -54,6 +54,8 @@ Notes:
   they had) and never counted as live; multiprocessing tracker processes are
   never taken for ALAS processes.
 """
+from __future__ import annotations
+
 import argparse
 import csv
 import fnmatch
@@ -70,8 +72,10 @@ import threading
 import time
 import traceback
 import urllib.parse
-from collections import Counter, namedtuple
+from collections import Counter
+from collections.abc import Iterable, Sequence
 from datetime import datetime
+from typing import NamedTuple
 
 try:
     import psutil
@@ -89,12 +93,12 @@ COLUMNS = (
 
 # Order of the proc rows inside one sample, and roles always present in counts
 ROLE_ORDER = (
-    'gui_launcher', 'server', 'sync_manager', 'worker', 'unknown', 'python_descendant',
+    'gui_launcher', 'server', 'sidecar', 'sync_manager', 'worker', 'unknown', 'python_descendant',
     'descendant', 'electron_main', 'electron_renderer', 'electron_other', 'mumu', 'extra', 'pinned', 'zombie',
 )
-COUNTED_ROLES = ('server', 'sync_manager', 'worker', 'unknown', 'electron_main', 'electron_renderer', 'mumu')
+COUNTED_ROLES = ('server', 'sidecar', 'sync_manager', 'worker', 'unknown', 'electron_main', 'electron_renderer', 'mumu')
 # Roles that are remembered per process once recognised
-REMEMBERED_ROLES = ('server', 'sync_manager', 'worker')
+REMEMBERED_ROLES = ('server', 'sidecar', 'sync_manager', 'worker')
 # Roles still reported when the process is no longer under its server
 ORPHAN_ROLES = REMEMBERED_ROLES + ('unknown',)
 
@@ -121,17 +125,26 @@ LOG_NAME_RE = re.compile(r'^\d{4}-\d{2}-\d{2}_(.+?)(?:\.rotated-\d+)?\.txt$')
 # deploy/utils.py poor_yaml_read, restricted to the keys needed here
 DEPLOY_LINE_RE = re.compile(r'^\s*(\w+)\s*:(.*)$')
 
-ProcSnapshot = namedtuple(
-    'ProcSnapshot', ['pid', 'ppid', 'name', 'cmdline', 'create_time', 'listen_ports', 'open_files', 'status'])
+class ProcSnapshot(NamedTuple):
+    pid: int
+    ppid: int | None
+    name: str
+    cmdline: list[str]
+    create_time: float
+    listen_ports: set[int]
+    open_files: list[str]
+    status: str
 
 
-def make_snapshot(pid, ppid=None, name='', cmdline=None, create_time=0.0, listen_ports=(), open_files=(),
-                  status=''):
+def make_snapshot(pid: int, ppid: int | None = None, name: str | None = '',
+                  cmdline: Iterable[str] | None = None, create_time: float | None = 0.0,
+                  listen_ports: Iterable[int] = (), open_files: Iterable[str] = (),
+                  status: str | None = '') -> ProcSnapshot:
     return ProcSnapshot(pid, ppid, name or '', list(cmdline or []), create_time or 0.0,
                         set(listen_ports), list(open_files), status or '')
 
 
-def snapshot_key(snap):
+def snapshot_key(snap: ProcSnapshot) -> tuple[int, float]:
     return snap.pid, snap.create_time
 
 
@@ -191,7 +204,7 @@ def mb(value):
     return round(value / 1048576, 1)
 
 
-def is_python(name):
+def is_python(name: str | None) -> bool:
     return (name or '').lower().startswith('python')
 
 
@@ -199,7 +212,7 @@ def basename(path):
     return re.split(r'[\\/]', str(path))[-1]
 
 
-def is_gui_command(snap):
+def is_gui_command(snap: ProcSnapshot) -> bool:
     """A python process running gui.py that is not a multiprocessing child"""
     if not is_python(snap.name):
         return False
@@ -210,23 +223,40 @@ def is_gui_command(snap):
     return any(basename(arg) in ('gui.py', 'control_server.py') for arg in snap.cmdline[1:])
 
 
-def is_zombie(snap):
+def is_alasd(snap: ProcSnapshot) -> bool:
+    return snap.name.lower() in ('alasd', 'alasd.exe')
+
+
+def control_child_role(snap: ProcSnapshot) -> tuple[str, str]:
+    if is_candidate(snap):
+        args = snap.cmdline
+        for i, arg in enumerate(args[1:-1], 1):
+            if arg == '-m':
+                if args[i + 1] == 'module.control.worker' and i + 2 < len(args):
+                    return 'worker', args[i + 2]
+                if args[i + 1] == 'module.control.sidecar':
+                    return 'sidecar', ''
+                break
+    return 'unknown', ''
+
+
+def is_zombie(snap: ProcSnapshot) -> bool:
     """POSIX only: exited, not reaped yet by its parent"""
     return snap.status == 'zombie'
 
 
-def is_tracker(snap):
+def is_tracker(snap: ProcSnapshot) -> bool:
     """multiprocessing resource / semaphore tracker (POSIX), not an ALAS process"""
     text = ' '.join(snap.cmdline)
     return 'multiprocessing.resource_tracker' in text or 'multiprocessing.semaphore_tracker' in text
 
 
-def is_candidate(snap):
+def is_candidate(snap: ProcSnapshot) -> bool:
     """Python process that can be a server, SyncManager or worker"""
     return is_python(snap.name) and not is_zombie(snap) and not is_tracker(snap)
 
 
-def is_probe_command(snap):
+def is_probe_command(snap: ProcSnapshot) -> bool:
     return any('soak_probe' in arg for arg in snap.cmdline[1:])
 
 
@@ -250,7 +280,7 @@ def expand_long_option(arg):
     return None
 
 
-def redact_cmdline(cmdline):
+def redact_cmdline(cmdline: Iterable[str]) -> list[str]:
     """
     Hide the value of gui.py ``-k`` / ``--key`` (the GUI password), in the
     forms argparse accepts: ``-k pw``, ``-kpw``, ``--key pw``, ``--key=pw``
@@ -263,9 +293,10 @@ def redact_cmdline(cmdline):
             result.append(REDACTED)
             redact_next = False
             continue
-        if arg == '-k':
-            result.append(arg)
-            redact_next = True
+        if arg.partition('=')[0] in ('-k', '-key'):
+            flag, sep, _ = arg.partition('=')
+            result.append(flag + sep + REDACTED if sep else flag)
+            redact_next = not sep
         elif arg.startswith('-k') and not arg.startswith('--'):
             result.append('-k' + REDACTED)
         elif arg.startswith('--'):
@@ -285,14 +316,14 @@ def redact_cmdline(cmdline):
 
 def format_cmdline(snap):
     cmdline = snap.cmdline
-    if is_python(snap.name):
+    if is_python(snap.name) or is_alasd(snap):
         cmdline = redact_cmdline(cmdline)
     return short(' '.join(cmdline), CMDLINE_MAX)
 
 
 # ---------------------------------------------------------------- endpoint
 
-def gui_options(cmdline):
+def gui_options(cmdline: Iterable[str]) -> dict[str, str | int]:
     """
     Options of a gui.py command line that decide where it listens.
 
@@ -300,15 +331,15 @@ def gui_options(cmdline):
         dict: Subset of host, port (int), ssl_key, ssl_cert.
     """
     names = {'--host': 'host', '--port': 'port', '--ssl-key': 'ssl_key', '--ssl-cert': 'ssl_cert'}
-    options = {}
+    options: dict[str, str | int] = {}
     args = list(cmdline)
     index = 0
     while index < len(args):
         arg = args[index]
         key = value = None
-        if arg.startswith('--'):
+        if arg.startswith('--') or arg.partition('=')[0] in ('-host', '-port'):
             name, sep, rest = arg.partition('=')
-            option = expand_long_option(name)
+            option = expand_long_option('--' + name.lstrip('-'))
             if option in names:
                 key = names[option]
                 if sep:
@@ -444,23 +475,23 @@ class RoleMemory:
         self.tree_servers = {k: v for k, v in self.tree_servers.items() if k in alive_keys}
 
 
-def _children_map(snapshots):
+def _children_map(snapshots: Sequence[ProcSnapshot]) -> dict[int, list[ProcSnapshot]]:
     by_pid = {s.pid: s for s in snapshots}
-    children = {}
+    children: dict[int, list[ProcSnapshot]] = {}
     for s in snapshots:
-        parent = by_pid.get(s.ppid)
+        parent = by_pid.get(s.ppid) if s.ppid is not None else None
         if parent is None or s.ppid == s.pid:
             continue
         # A reused parent pid is younger than its "child", ignore such links
         if parent.create_time and s.create_time and s.create_time + 1 < parent.create_time:
             continue
-        children.setdefault(s.ppid, []).append(s)
+        children.setdefault(parent.pid, []).append(s)
     for value in children.values():
         value.sort(key=lambda x: (x.create_time, x.pid))
     return children
 
 
-def _descendants(pid, children):
+def _descendants(pid: int, children: dict[int, list[ProcSnapshot]]) -> list[tuple[ProcSnapshot, int]]:
     """Breadth-first, as list of (snapshot, depth)"""
     result = []
     queue = [(c, 1) for c in children.get(pid, [])]
@@ -475,7 +506,9 @@ def _descendants(pid, children):
     return result
 
 
-def gui_trees(snapshots, self_pid=None):
+def gui_trees(
+    snapshots: Sequence[ProcSnapshot], self_pid: int | None = None,
+) -> list[tuple[ProcSnapshot, list[tuple[ProcSnapshot, int]]]]:
     """
     Returns:
         list[tuple]: (root_snapshot, [(descendant_snapshot, depth), ...]) per gui.py tree.
@@ -484,7 +517,7 @@ def gui_trees(snapshots, self_pid=None):
     """
     children = _children_map(snapshots)
     candidates = sorted(
-        (s for s in snapshots if s.pid != self_pid and is_gui_command(s)),
+        (s for s in snapshots if s.pid != self_pid and (is_gui_command(s) or is_alasd(s))),
         key=lambda x: (x.create_time, x.pid))
     assigned = set()
     trees = []
@@ -502,6 +535,9 @@ def gui_trees(snapshots, self_pid=None):
 def tree_python_pids(snapshots, self_pid=None):
     pids = set()
     for root, members in gui_trees(snapshots, self_pid):
+        # The Go server identifies Python children by argv, without open-file inspection.
+        if is_alasd(root):
+            continue
         pids.add(root.pid)
         pids.update(d.pid for d, _ in members if is_candidate(d))
     return pids
@@ -561,7 +597,16 @@ def classify(snapshots, port=DEFAULT_PORT, electron_names=DEFAULT_ELECTRON_NAMES
 
     for root, members in gui_trees(snapshots, self_pid):
         tree = root.pid
-        tree_port = gui_options(root.cmdline).get('port') or port
+        if is_alasd(root):
+            roles[tree] = memory.roles[snapshot_key(root)] = ('server', '', tree)
+            for child, depth in members:
+                role, instance = control_child_role(child) if depth == 1 and is_candidate(child) else (
+                    'python_descendant' if is_python(child.name) else 'descendant', '')
+                roles[child.pid] = (role, instance, tree)
+                if role in ORPHAN_ROLES:
+                    memory.roles[snapshot_key(child)] = roles[child.pid]
+            continue
+        tree_port = int(gui_options(root.cmdline).get('port') or port)
         server, sure = _find_server(root, members, tree_port, children, memory)
         roles[root.pid] = ('gui_launcher', '', tree)
         for snap, _ in members:
@@ -1258,8 +1303,13 @@ class Sampler:
             tuple: (url, default port for classification, insecure)
         """
         trees = gui_trees(snapshots, self.self_pid)
-        # The oldest gui.py is the one the HTTP check follows
-        cmdline = trees[0][0].cmdline if trees else None
+        root = trees[0][0] if trees else None
+        cmdline = root.cmdline if root else None
+        if root and is_alasd(root):
+            url, port, _ = resolve_endpoint(cmdline, {})
+            if self.url is not None:
+                return self.url, port, self.insecure
+            return url + 'api/v1/health/details', port, False
         deploy = dict(deploy)
         if not deploy.get('WebuiPort'):
             deploy['WebuiPort'] = self.port

@@ -94,6 +94,7 @@ class AlOcr:
         self._assert_and_prepare_model_files()
         self._alphabet, self._inv_alph_dict = read_charset(os.path.join(self._model_dir, 'label_cn.txt'))
         self._cand_alph_idx = None
+        self._last_batch = None
         _limit_blas_threads()
         logger.info(f'Loading OCR model: {self._model_dir}')
         prefix = os.path.join(self._model_dir, self._model_file_prefix)
@@ -134,6 +135,11 @@ class AlOcr:
         self._ensure_loaded()
         if len(img_list) == 0:
             return []
+        alphabet = self._cand_alph_idx
+        key = (alphabet, tuple((img.dtype, img.shape, img.tobytes()) for img in img_list))
+        cached = self._last_batch
+        if cached is not None and key == cached[0]:
+            return [line.copy() for line in cached[1]]
         img_list = [self._preprocess_img_array(img) for img in img_list]
         batch_size = len(img_list)
         img_list, img_widths = self._pad_arrays(img_list)
@@ -141,11 +147,13 @@ class AlOcr:
         prob = self._model.forward(np.stack(img_list))
         # [seq_len, batch_size, num_classes]
         prob = np.reshape(prob, (-1, batch_size, prob.shape[1]))
-        if self._cand_alph_idx is not None:
-            prob = prob * self._gen_mask(prob.shape)
+        if alphabet is not None:
+            prob = prob * self._gen_mask(prob.shape, alphabet)
 
         max_width = max(img_widths)
-        return [self._gen_line_pred_chars(prob[:, i, :], img_widths[i], max_width) for i in range(batch_size)]
+        result = [self._gen_line_pred_chars(prob[:, i, :], img_widths[i], max_width) for i in range(batch_size)]
+        self._last_batch = (key, [line.copy() for line in result])
+        return result
 
     def set_cand_alphabet(self, cand_alphabet):
         self._ensure_loaded()
@@ -186,11 +194,11 @@ class AlOcr:
                 logger.critical('Please check if required files of pre-trained OCR model exist')
                 raise RequestHumanTakeover
 
-    def _gen_mask(self, prob_shape):
+    def _gen_mask(self, prob_shape, alphabet):
         mask_shape = list(prob_shape)
         mask_shape[1] = 1
         mask = np.zeros(mask_shape, dtype='int8')
-        mask[:, :, self._cand_alph_idx] = 1
+        mask[:, :, alphabet] = 1
         return mask
 
     @staticmethod

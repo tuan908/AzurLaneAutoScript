@@ -315,6 +315,7 @@ class Button(Resource):
                 self._button_offset = area_offset(self._button, offset[:2] + np.array(point))
                 if sim > similarity:
                     return True
+            return False
         else:
             image_luma = rgb2luma(image)
             res = cv2.matchTemplate(self.image_luma, image_luma, cv2.TM_CCOEFF_NORMED)
