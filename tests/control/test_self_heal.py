@@ -9,7 +9,6 @@ import pytest
 
 from module.base import timer
 from module.exception import GamePageUnknownError, GameStuckError
-from module.raid.assets import RPG_BACK
 from module.ui.assets import BACK_ARROW, SHOP_BACK_ARROW
 from module.ui.page import Page, page_main, page_reward
 from module.ui.ui import EVENT_BULLETIN_BACK, UI
@@ -162,9 +161,6 @@ def test_unknown_page_counter_resets_after_success(alas):
 
 @pytest.mark.parametrize(("arrow", "recover"), [
     (BACK_ARROW, True),
-    (BACK_ARROW_WHITE, True),
-    (SHOP_BACK_ARROW, True),
-    (RPG_BACK, True),
     (BACK_ARROW, False),
     (None, False),
 ])

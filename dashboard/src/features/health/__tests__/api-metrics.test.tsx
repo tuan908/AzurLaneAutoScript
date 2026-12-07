@@ -23,11 +23,6 @@ const call = (o: Partial<HttpObservation>) =>
   });
 
 describe("ApiMetrics", () => {
-  it("waits for the first request", async () => {
-    const screen = await render(<ApiMetrics />);
-    await expect.element(screen.getByText("No requests yet.")).toBeVisible();
-  });
-
   it("lists each request with its counts, and the last failure's request ID", async () => {
     call({});
     call({

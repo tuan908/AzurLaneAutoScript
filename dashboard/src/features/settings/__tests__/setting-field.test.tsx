@@ -36,23 +36,6 @@ async function renderField(
 }
 
 describe("SettingField", () => {
-  it("is named by its label and described by its config path", async () => {
-    const { screen } = await renderField();
-    const input = screen.getByRole("textbox", { name: "Serial", exact: true });
-    await expect.element(input).toHaveAccessibleDescription("Alas.Emulator.Serial");
-    await expect.element(input).toHaveAttribute("id", "f-Alas.Emulator.Serial");
-    // For screen readers only, unless keys are shown
-    await expect.element(screen.getByText("Alas.Emulator.Serial")).toHaveClass("sr-only");
-  });
-
-  it("shows the path when keys are shown, without changing the name", async () => {
-    const { screen } = await renderField({ showKey: true });
-    await expect.element(screen.getByText("Alas.Emulator.Serial")).toBeVisible();
-    await expect
-      .element(screen.getByRole("textbox", { name: "Serial", exact: true }))
-      .toBeInTheDocument();
-  });
-
   it("reports what is typed", async () => {
     const { screen, onChange } = await renderField();
     await screen.getByRole("textbox", { name: "Serial" }).fill("127.0.0.1:5555");

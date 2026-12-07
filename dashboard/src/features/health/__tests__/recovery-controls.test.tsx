@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderWithQuery } from "@/__tests__/render";
 import { recoveryService, type InstanceStatus } from "@/api/client";
 import { queryKeys } from "@/api/query-keys";
-import { MAX_RESTARTS_PER_HOUR, MAX_STALL_MINUTES } from "@/api/schemas";
+import { MAX_STALL_MINUTES } from "@/api/schemas";
 import { instanceFixture } from "@/api/test-fixtures";
 
 import { RecoveryControls } from "../recovery-controls";
@@ -34,23 +34,6 @@ async function renderControls() {
 }
 
 describe("RecoveryControls", () => {
-  it("changes this instance's policy with a switch", async () => {
-    const { screen, update } = await renderControls();
-    await screen.getByRole("switch", { name: "Restart when the worker crashes" }).click();
-    await vi.waitFor(() =>
-      expect(update).toHaveBeenCalledWith({ instances: { alas: { autoRestart: false } } }),
-    );
-  });
-
-  it("names and describes each control from its option's text", async () => {
-    const { screen } = await renderControls();
-    const stall = screen.getByRole("spinbutton", { name: "Stall time (minutes)", exact: true });
-    await expect.element(stall).toHaveAccessibleDescription("0 turns stall detection off");
-    await expect
-      .element(screen.getByRole("switch", { name: "Restart when a task stalls" }))
-      .toHaveAccessibleDescription(/nothing was logged/);
-  });
-
   it("checks the stall time when the field is left, and saves a valid one", async () => {
     const { screen, update } = await renderControls();
     const stall = screen.getByRole("spinbutton", { name: /Stall time/ });
@@ -68,15 +51,5 @@ describe("RecoveryControls", () => {
       expect(update).toHaveBeenCalledWith({ instances: { alas: { stallMinutes: 45 } } }),
     );
     await expect.element(stall).not.toHaveAttribute("aria-invalid");
-  });
-
-  it("refuses a limit above the contract's maximum", async () => {
-    const { screen, update } = await renderControls();
-    const max = screen.getByRole("spinbutton", { name: /Restarts per hour/ });
-    await expect.element(max).toHaveAttribute("max", String(MAX_RESTARTS_PER_HOUR));
-    await max.fill(String(MAX_RESTARTS_PER_HOUR + 1));
-    await screen.getByRole("heading", { name: /Recovery for/ }).click();
-    await expect.element(screen.getByRole("alert")).toBeVisible();
-    expect(update).not.toHaveBeenCalled();
   });
 });

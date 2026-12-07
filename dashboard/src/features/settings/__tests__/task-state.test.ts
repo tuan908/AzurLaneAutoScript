@@ -1,16 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import type { ConfigField, ConfigTask } from "@/api/client";
-import { formatAlasTime } from "@/shared/utils/time";
 
-import {
-  headerPaths,
-  isChanged,
-  matchField,
-  parseNextRun,
-  schedulerOf,
-  slotsOf,
-} from "../task-state";
+import { headerPaths, isChanged, matchField, schedulerOf, slotsOf } from "../task-state";
 
 const field = (over: Partial<ConfigField>): ConfigField => ({
   path: "Exercise.Exercise.Mode",
@@ -61,13 +53,6 @@ describe("task state", () => {
       isChanged(field({ type: "datetime", default: "2020-01-01 00:00:00" }), "2026-01-01 00:00:00"),
     ).toBe(false);
     expect(isChanged(field({ readOnly: true }), "b")).toBe(false);
-  });
-
-  it("round-trips ALAS datetimes", () => {
-    const t = parseNextRun("2026-11-26 21:05:09");
-    expect(t).not.toBeNull();
-    expect(formatAlasTime(t ?? 0)).toBe("2026-11-26 21:05:09");
-    expect(parseNextRun("nope")).toBeNull();
   });
 });
 

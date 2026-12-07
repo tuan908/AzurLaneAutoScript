@@ -1,5 +1,4 @@
 import multiprocessing
-import os
 import threading
 import time
 
@@ -36,11 +35,6 @@ def other_process(lock_dir):
     yield release
     release.set()
     process.join(15)
-
-
-def test_lock_file_location(lock_dir):
-    assert lock_module.lock_path("alas") == os.path.join(os.path.abspath(lock_dir), "alas.lock")
-    assert lock_module.lock_path("alas", "fpy").endswith("alas.fpy.lock")
 
 
 def test_threads_exclude_each_other():

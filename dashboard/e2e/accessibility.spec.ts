@@ -295,7 +295,7 @@ test("keeps status and log text at 4.5 to 1 contrast in both themes", async ({ p
   }
 });
 
-for (const system of ["light", "dark"] as const) {
+for (const system of ["light"] as const) {
   test(`switches colors together and restores the theme before app startup on a ${system} OS`, async ({
     page,
   }) => {

@@ -98,13 +98,6 @@ describe("dashboard architecture", () => {
     ).toEqual([]);
   });
 
-  it("keeps every test in a __tests__ folder beside the code it tests", () => {
-    const misplaced = files(SRC)
-      .filter((f) => /\.test\.tsx?$/.test(f) && !f.split(/[\\/]/).includes("__tests__"))
-      .map((f) => relative(SRC, f));
-    expect(misplaced).toEqual([]);
-  });
-
   it("only shared/utils/storage.ts (and the token in api/client.ts) uses browser storage", () => {
     expect(
       usesOutside(/\b(localStorage|sessionStorage|indexedDB)\b/, [

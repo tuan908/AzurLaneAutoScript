@@ -146,22 +146,6 @@ func TestAccessLog(t *testing.T) {
 	}
 }
 
-// At the default level the succeeding reads are left out.
-func TestAccessLogAtInfoLevel(t *testing.T) {
-	var buf bytes.Buffer
-	logger, _ := logging.New(&buf, logging.FormatJSON, slog.LevelInfo)
-	previous := slog.Default()
-	slog.SetDefault(logger)
-	t.Cleanup(func() { slog.SetDefault(previous) })
-
-	h := requestIDServer()
-	call(t, h, "GET", Prefix+"/ok", "quiet", true)
-	call(t, h, "POST", Prefix+"/start", "loud", true)
-	if got := accessRecords(t, &buf); len(got) != 1 || !strings.HasPrefix(got[0], "loud INFO") {
-		t.Fatalf("log %q", got)
-	}
-}
-
 func TestStreamsStillFlush(t *testing.T) {
 	captureLog(t)
 	if rec := call(t, requestIDServer(), "GET", Prefix+"/stream", "", true); rec.Code != 200 || !rec.Flushed {

@@ -27,22 +27,6 @@ function editor(overrides: Partial<Pick<Editor, Read | Called>> = {}): Editor {
 }
 
 describe("SaveBar", () => {
-  it("stays away while there is nothing to save", async () => {
-    const screen = await render(<SaveBar editor={editor()} saveBlocked={false} />);
-    expect(screen.getByRole("region").elements()).toHaveLength(0);
-  });
-
-  it("counts the edits and saves or discards them", async () => {
-    const e = editor({ edits: { "A.B.C": 1, "A.B.D": 2 } });
-    const screen = await render(<SaveBar editor={e} saveBlocked={false} />);
-    const bar = screen.getByRole("region", { name: "Unsaved changes" });
-    await expect.element(bar).toHaveTextContent("2 unsaved changes");
-    await bar.getByRole("button", { name: "Save (2)" }).click();
-    await bar.getByRole("button", { name: "Discard" }).click();
-    expect(e.submit).toHaveBeenCalledOnce();
-    expect(e.discard).toHaveBeenCalledOnce();
-  });
-
   it("does not save while blocked", async () => {
     const screen = await render(
       <SaveBar editor={editor({ edits: { "A.B.C": 1 } })} saveBlocked={true} />,

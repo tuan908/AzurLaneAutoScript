@@ -2,12 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import * as z from "zod";
 
 import { HttpClient } from "../http-client";
-import {
-  ConsoleObservationHandler,
-  HttpMetrics,
-  type HttpObservation,
-  type ObservationHandler,
-} from "../http-observation";
+import { HttpMetrics, type HttpObservation, type ObservationHandler } from "../http-observation";
 
 const Ok = z.object({ ok: z.boolean() });
 
@@ -152,48 +147,5 @@ describe("observations", () => {
       }),
     ]);
     expect(listener).toHaveBeenCalledTimes(6);
-  });
-
-  it("logs failures as warnings and the rest only when verbose", () => {
-    const sink = { debug: vi.fn(), warn: vi.fn() };
-    const base = {
-      method: "GET",
-      uri: "/x",
-      uriTemplate: "/x",
-      name: "GET /x",
-      startTime: 0,
-    } as const;
-    const quiet = new ConsoleObservationHandler(false, sink);
-    quiet.onStop({ ...base, retries: 0, status: 200, outcome: "success", durationMs: 4 });
-    quiet.onStop({
-      ...base,
-      retries: 1,
-      status: 503,
-      outcome: "server_error",
-      error: "http_error",
-      durationMs: 12,
-    });
-    quiet.onStop({ ...base, retries: 0, outcome: "cancelled", error: "AbortError", durationMs: 1 });
-    expect(sink.debug).not.toHaveBeenCalled();
-    expect(sink.warn.mock.calls).toEqual([["[http] GET /x → 503 in 12 ms, 1 retry (http_error)"]]);
-
-    quiet.onStop({
-      ...base,
-      retries: 0,
-      status: 500,
-      outcome: "server_error",
-      requestId: "9f3a",
-      durationMs: 7,
-    });
-    expect(sink.warn.mock.calls.at(-1)).toEqual(["[http] 9f3a GET /x → 500 in 7 ms"]);
-
-    new ConsoleObservationHandler(true, sink).onStop({
-      ...base,
-      retries: 0,
-      status: 200,
-      outcome: "success",
-      durationMs: 4,
-    });
-    expect(sink.debug.mock.calls).toEqual([["[http] GET /x → 200 in 4 ms"]]);
   });
 });

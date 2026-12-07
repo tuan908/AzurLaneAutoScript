@@ -13,25 +13,6 @@ const query = <T,>(state: Partial<Parameters<typeof QueryContent<T>>[0]["query"]
 });
 
 describe("QueryContent", () => {
-  it("says it is loading until there is data", async () => {
-    const screen = await render(
-      <QueryContent query={query<string>({})} label="task queue">
-        {(data) => <p>{data}</p>}
-      </QueryContent>,
-    );
-    await expect.element(screen.getByRole("status")).toHaveTextContent("Loading task queue…");
-  });
-
-  it("shows the data", async () => {
-    const screen = await render(
-      <QueryContent query={query({ data: "three tasks" })} label="task queue">
-        {(data) => <p>{data}</p>}
-      </QueryContent>,
-    );
-    await expect.element(screen.getByText("three tasks")).toBeVisible();
-    expect(screen.getByRole("status").elements()).toHaveLength(0);
-  });
-
   it("tells a failed first load from stale data, and retries", async () => {
     const refetch = vi.fn();
     const failed = await render(

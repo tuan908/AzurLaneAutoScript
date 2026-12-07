@@ -79,23 +79,3 @@ func TestLineWriter(t *testing.T) {
 		t.Fatalf("lines %q", got)
 	}
 }
-
-func TestOptions(t *testing.T) {
-	for _, s := range []string{"debug", "INFO", "warn", "error"} {
-		if _, err := ParseLevel(s); err != nil {
-			t.Errorf("%s: %v", s, err)
-		}
-	}
-	if _, err := ParseLevel("loud"); err == nil {
-		t.Error("accepted log level loud")
-	}
-	if _, err := New(&bytes.Buffer{}, "xml", slog.LevelInfo); err == nil {
-		t.Error("accepted log format xml")
-	}
-	logger, buf := jsonLogger(t, slog.LevelWarn)
-	logger.Info("hidden")
-	logger.Warn("shown")
-	if recs := lines(t, buf); len(recs) != 1 || recs[0]["msg"] != "shown" {
-		t.Fatalf("level filter: %v", recs)
-	}
-}

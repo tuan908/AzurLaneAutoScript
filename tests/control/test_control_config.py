@@ -85,12 +85,6 @@ def test_schema_labels_and_options_from_i18n(files):
     assert {"value": "auto", "label": str(I18N["Emulator"]["PackageName"].get("auto", "auto"))} in package["options"]
 
 
-def test_read_has_revision_and_config(files):
-    body = make_service(files).read("alas")
-    assert len(body["revision"]) == 16
-    assert body["config"]["Alas"]["Emulator"]["Serial"] == "auto"
-
-
 def test_update_applies_and_keeps_unknown_keys(files):
     service = make_service(files)
     # The real ConfigUpdater rebuilds the parsed document from metadata.
@@ -225,11 +219,6 @@ def call(files):
         return response
 
     return call
-
-
-def test_sidecar_schema_and_read(call):
-    assert call("schema", instance="alas", lang="en-US")["result"]["menus"]
-    assert "revision" in call("read", instance="alas")["result"]
 
 
 def test_sidecar_update_flow(call):

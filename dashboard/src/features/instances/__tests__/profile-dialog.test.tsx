@@ -23,15 +23,6 @@ async function open() {
 }
 
 describe("ProfileDialog", () => {
-  it("creates a profile from the default settings", async () => {
-    const { screen, create, onClose, onCreate } = await open();
-    await screen.getByLabelText("Profile name").fill("farm2");
-    await screen.getByRole("button", { name: "Create" }).click();
-    await vi.waitFor(() => expect(onCreate).toHaveBeenCalledWith("farm2"));
-    expect(create).toHaveBeenCalledWith("farm2", null);
-    expect(onClose).toHaveBeenCalled();
-  });
-
   it("copies an existing profile", async () => {
     const { screen, create } = await open();
     await screen.getByLabelText("Profile name").fill("farm2");

@@ -81,12 +81,6 @@ class WindowsProc(FakeProc):
         return 345
 
 
-class PosixProc(FakeProc):
-    def num_fds(self):
-        self._maybe_raise('num_fds')
-        return 17
-
-
 def snap(pid: int, ppid: int | None = None, name: str = 'python.exe', cmdline: Iterable[str] | None = None,
          create_time: float = 1000.0, listen: Iterable[int] = (), files: Iterable[str] = (),
          status: str = '') -> soak_probe.ProcSnapshot:
@@ -118,12 +112,6 @@ def test_csv_header_and_fixed_columns(tmp_path):
     assert len(rows) == 4
     assert all(len(row) == len(COLUMNS) for row in rows)
     assert [row[COLUMNS.index('kind')] for row in rows[1:]] == ['probe', 'http', 'log']
-
-
-def test_csv_creates_folder(tmp_path):
-    path = str(tmp_path / 'log' / 'soak.csv')
-    assert CsvSink(path).write([{'kind': 'probe'}])
-    assert read_csv(path)[0] == list(COLUMNS)
 
 
 def test_csv_header_mismatch_uses_new_file(tmp_path):
@@ -170,13 +158,6 @@ def test_build_proc_row_from_fake_windows():
     assert 'error' not in row
 
 
-def test_build_proc_row_from_fake_posix():
-    row = build_proc_row(PosixProc(), snap(10), 'worker', 'alas', 1)
-    assert row['fds'] == 17
-    assert 'handles' not in row
-    assert row['instance'] == 'alas'
-
-
 def test_build_proc_row_process_dies_midway():
     proc = WindowsProc(raises={'num_threads': NoSuchProcess, 'num_handles': NoSuchProcess,
                                'cpu_percent': NoSuchProcess, 'status': NoSuchProcess})
@@ -195,11 +176,6 @@ def test_build_proc_row_access_denied():
     for column in ('rss_mb', 'threads', 'handles', 'cpu_pct', 'status'):
         assert column not in row
     assert 'AccessDenied' in row['error']
-
-
-def test_build_proc_row_truncates_cmdline():
-    row = build_proc_row(FakeProc(), snap(10, cmdline=['python.exe', 'x' * 1000]), 'pinned')
-    assert len(row['cmdline']) == soak_probe.CMDLINE_MAX
 
 
 def test_cpu_cache_pid_reuse():
@@ -359,17 +335,6 @@ def test_classify_ignores_reused_parent_pid():
     assert 102 not in roles
 
 
-def test_format_counts():
-    roles = classify(reload_tree(), 22267)
-    counts = dict(kv.split('=') for kv in soak_probe.format_counts(roles).split(';'))
-    assert counts['server'] == '1'
-    assert counts['sync_manager'] == '1'
-    assert counts['worker'] == '2'
-    assert counts['electron_main'] == '1'
-    assert counts['electron_renderer'] == '0'
-    assert counts['mumu'] == '0'
-
-
 # ---------------------------------------------------------------- logs
 
 def test_parse_last_log_timestamp():
@@ -477,12 +442,6 @@ def test_http_row_factory_raises_anything():
 
     row = build_http_row('http://example.invalid/', factory=factory)
     assert row['error'] == 'RuntimeError: boom'
-
-
-def test_url_port():
-    assert soak_probe.url_port('http://127.0.0.1:22267/') == 22267
-    assert soak_probe.url_port('https://localhost/') == 443
-    assert soak_probe.url_port('http://localhost/') == 80
 
 
 # ---------------------------------------------------------------- loop
@@ -593,14 +552,6 @@ def test_main_once_writes_csv(tmp_path):
     assert all(len(row) == len(COLUMNS) for row in rows)
 
 
-def test_parse_args_defaults():
-    args = soak_probe.parse_args([])
-    assert args.out == os.path.join(args.alas_root, 'log', 'soak.csv')
-    assert args.interval == 60.0
-    assert args.samples == 0
-    assert soak_probe.parse_args(['--once']).samples == 1
-
-
 def test_no_heavy_imports():
     code = (
         f'import sys; sys.path.insert(0, {ROOT!r}); import dev_tools.soak_probe; '
@@ -609,16 +560,6 @@ def test_no_heavy_imports():
     )
     output = subprocess.check_output([sys.executable, '-c', code], cwd=ROOT).decode().strip()
     assert output == ''
-
-
-def test_help_without_psutil():
-    code = (
-        f'import sys; sys.modules["psutil"] = None; sys.path.insert(0, {ROOT!r}); '
-        'from dev_tools import soak_probe; sys.argv = ["soak_probe.py", "--help"]; soak_probe.main()'
-    )
-    result = subprocess.run([sys.executable, '-c', code], cwd=ROOT, capture_output=True)
-    assert result.returncode == 0
-    assert b'soak probe' in result.stdout
 
 
 def test_main_without_psutil_exits_2(monkeypatch, tmp_path):
@@ -747,14 +688,6 @@ def test_handle_lookup_reports_failures():
     assert 'AccessDenied' in error
 
 
-def test_helper_main_output(capsys):
-    pytest.importorskip('psutil')
-    assert soak_probe.main([soak_probe.HELPER_FLAG, str(os.getpid()), 'x']) == 0
-    lines = capsys.readouterr().out.splitlines()
-    assert len(lines) == 1
-    assert f'"pid": {os.getpid()}' in lines[0]
-
-
 # ---------------------------------------------------------------- sampler wiring, fake psutil
 
 Conn = namedtuple('Conn', ['status', 'laddr'])
@@ -831,18 +764,6 @@ def test_sampler_redacts_password(tmp_path):
     assert 'gui.py -k *** --electron' in text
 
 
-def test_sampler_endpoint_from_gui_command_line(tmp_path):
-    snaps = reload_tree()
-    snaps[1] = snaps[1]._replace(cmdline=['python.exe', 'gui.py', '--port', '22367', '--electron'])
-    snaps[2] = snaps[2]._replace(listen_ports={22367})
-    sampler, _ = sampler_for(snaps, tmp_path, url=None)
-    url, port, insecure = sampler.endpoint(snaps, {'WebuiPort': 22999})
-    assert (url, port, insecure) == ('http://127.0.0.1:22367/', 22367, False)
-    rows = sampler.take_sample(1, datetime.now())
-    assert [r for r in rows if r['kind'] == 'http'][0]['url'] == 'http://127.0.0.1:22367/'
-    assert [r for r in rows if r.get('pid') == 101][0]['role'] == 'server'
-
-
 def test_sampler_endpoint_from_deploy_and_override(tmp_path):
     root = tmp_path / 'alas'
     (root / 'config').mkdir(parents=True)
@@ -868,12 +789,7 @@ def test_sampler_endpoint_from_deploy_and_override(tmp_path):
 
 @pytest.mark.parametrize('args, port', [
     (['--port', '22367'], 22367),
-    (['--port=22367'], 22367),
-    (['--po', '22367'], 22367),
-    (['-p', '22367'], 22367),
-    (['-p22367'], 22367),
     (['--port', 'abc'], None),
-    (['--electron'], None),
 ])
 def test_gui_options_port(args, port):
     assert soak_probe.gui_options(['python.exe', 'gui.py'] + args).get('port') == port

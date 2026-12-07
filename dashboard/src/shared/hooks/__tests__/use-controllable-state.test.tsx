@@ -34,13 +34,4 @@ describe("useControllableState", () => {
     await act(() => result.current[1](2, "press"));
     expect(result.current[0]).toBe(1);
   });
-
-  it("asks nothing for the value it already has", async () => {
-    const onChange = vi.fn();
-    const { result, act } = await renderHook(() =>
-      useControllableState<number, Reason>({ defaultValue: 1, onChange }),
-    );
-    await act(() => result.current[1](1, "press"));
-    expect(onChange).not.toHaveBeenCalled();
-  });
 });

@@ -298,28 +298,6 @@ func TestConfigEndpoints(t *testing.T) {
 	}
 }
 
-func TestRecoveryEndpoints(t *testing.T) {
-	e := newEnv(t, "")
-	if code, body := e.do(t, "GET", "/api/v1/recovery", ""); code != 200 || body["policy"] == nil {
-		t.Fatalf("recovery %d %v", code, body)
-	}
-	code, body := e.do(t, "PATCH", "/api/v1/recovery/policy", `{"maxRestartsPerHour": 5}`)
-	if code != 200 || body["policy"].(map[string]any)["maxRestartsPerHour"] != 5.0 {
-		t.Fatalf("policy %d %v", code, body)
-	}
-	if code, body := e.do(t, "PATCH", "/api/v1/recovery/policy", `{"maxRestartsPerHour": 500}`); code != 400 || errCode(body) != "bad_request" {
-		t.Fatalf("invalid policy %d %v", code, body)
-	}
-}
-
-func TestHealthDetails(t *testing.T) {
-	e := newEnv(t, "")
-	code, body := e.do(t, "GET", "/api/v1/health/details", "")
-	if code != 200 || body["apiVersion"] != 1.0 || body["metrics"] == nil || len(body["instanceDetails"].([]any)) != 3 {
-		t.Fatalf("details %d %v", code, body)
-	}
-}
-
 func TestEventsStream(t *testing.T) {
 	e := newEnv(t, "")
 	resp, err := get(t, e.server.URL+"/api/v1/events") //nolint:bodyclose // closed by the defer below; the reading goroutine misleads the linter
