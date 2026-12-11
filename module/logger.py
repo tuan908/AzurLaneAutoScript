@@ -372,7 +372,8 @@ logger.rule = rule
 logger.print = print
 logger.log_file: str
 
-# A test run must not append to the log files in the checkout.
-if 'pytest' not in sys.modules:
+# A test run must not append to the log files in the checkout. The alasd worker picks its
+# log file (the instance name) itself, a default one would only get this banner.
+if 'pytest' not in sys.modules and pyw_name != 'worker':
     logger.set_file_logger()
     logger.hr('Start', level=0)

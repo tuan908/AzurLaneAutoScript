@@ -73,7 +73,8 @@ func (c *Client) ensure() error {
 	cmd := exec.Command(c.Command[0], c.Command[1:]...) //nolint:noctx // outlives the call that starts it; Close and reset stop it
 	cmd.Dir = c.Root
 	cmd.Env = append(os.Environ(), "PYTHONIOENCODING=utf-8", "PYTHONUNBUFFERED=1")
-	stderr := &logging.LineWriter{Level: slog.LevelInfo, Message: "sidecar output"}
+	// The sidecar keeps its own log file; this is its console and prints, kept for --log-level debug
+	stderr := &logging.LineWriter{Level: slog.LevelDebug, Message: "sidecar output"}
 	cmd.Stderr = stderr
 	proc.Detach(cmd)
 	stdin, err := cmd.StdinPipe()

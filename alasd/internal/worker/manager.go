@@ -309,6 +309,10 @@ func (m *Manager) start(fn string) (bool, error) {
 			errR.Close()
 		}
 		m.mu.Lock()
+		if code != 0 && !m.stopRequested && len(r.stderr) > 0 {
+			slog.Warn("worker exited with an error", "instance", m.ID, "code", code,
+				"stderr", strings.Join(r.stderr, "\n"))
+		}
 		if code != 0 && !m.stopRequested && !r.logged && len(r.stderr) > 0 {
 			// Died before its logger worked (import error, bad interpreter): show why
 			for _, line := range r.stderr {
@@ -342,7 +346,8 @@ func (m *Manager) readStderr(r *run, rd io.Reader) {
 	sc.Buffer(make([]byte, 64*1024), 1024*1024)
 	for sc.Scan() {
 		line := sc.Text()
-		slog.Warn("worker stderr", "instance", m.ID, "line", line)
+		// Prints of Alas and adb land here, not only errors: a crash logs the tail as a warning
+		slog.Debug("worker stderr", "instance", m.ID, "line", line)
 		m.mu.Lock()
 		r.stderr = append(r.stderr, line)
 		if len(r.stderr) > 30 {
