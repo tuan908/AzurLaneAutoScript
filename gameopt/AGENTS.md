@@ -13,6 +13,7 @@ Use the [context map](../doc/modernization/gameopt-architecture.md) to find an o
 | Route measurements and WireGuard config | `src/connectivity/` | TCP connects are not game RTT; generated config is not an active tunnel. |
 | Recovery policy calls | `src/recovery/` | Loopback, authenticated `alasd` API; transport in `http.rs`. |
 | Commands, usage and dispatch | `src/cli.rs` | Preserve CLI names, exit status and versioned JSON semantics. |
+| Android consent, import and tunnel session | `android/app/src/main/kotlin/com/alas/gameopt/` | One included app, explicit destinations, no remote or startup tunnel actions. |
 | Browser-side report summaries | `../dashboard/src/features/gameopt/` | Read local reports without upload or shell dispatch. |
 
 Prefer narrow context entry points. Do not add a shared utilities layer for rules

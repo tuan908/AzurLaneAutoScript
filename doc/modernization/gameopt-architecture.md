@@ -21,6 +21,9 @@ dependency direction and keeps those pure decision modules free of direct I/O.
 
 The dashboard is a separate consumer. It reads versioned reports locally, and uses
 the existing authenticated ALAS surface for recovery. It does not run GameOpt commands.
+The [Android companion](../../gameopt/android/README.md) is another explicit
+consumer of Connectivity artifacts: a locally imported WireGuard profile crosses
+the boundary; neither the desktop CLI nor the dashboard can toggle the guest VPN.
 No schema version, CLI command, actuator gate, or network default changed in this
 source-layout refactor.
 

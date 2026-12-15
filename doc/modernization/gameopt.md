@@ -196,7 +196,7 @@ Keep the direct route unless every paired window clears the latency and reliabil
 TCP connection time is not game RTT; connect failures are not packet loss. The tool does
 not authenticate a manually chosen route or change routing. For a ready-to-import
 Android WireGuard profile and a scoped relay/firewall configuration, use the
-[operator guide](../../gameopt/deploy/wireguard/README.md). Android VPN consent,
+[operator guide](../../gameopt/deploy/wireguard/README.md). The [Kotlin companion](../../gameopt/android/README.md) imports the same Android profile. Android VPN consent,
 relay provisioning and tunnel activation remain explicit operator actions. Turn the
 tunnel off in the official app to return to the direct path.
 

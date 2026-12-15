@@ -129,3 +129,5 @@ References: [WireGuard quick start](https://www.wireguard.com/quickstart/),
 [Android userspace VPN backend](https://github.com/WireGuard/wireguard-android/blob/master/tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java),
 [remote-control settings and actions](https://git.zx2c4.com/wireguard-android/tree/ui/src/main/java/com/wireguard/android/model/TunnelManager.kt?h=1.0.20260102&id=3b6ab660a94ef563be25e50804951feda26bc30a)
 and [receiver permission](https://github.com/WireGuard/wireguard-android/blob/master/ui/src/main/AndroidManifest.xml).
+
+The optional [GameOpt Kotlin companion](../../android/README.md) can import the same Android profile instead of the official app. Do not enable both VPNs at once.
