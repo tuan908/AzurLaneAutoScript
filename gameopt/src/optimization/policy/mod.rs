@@ -1,3 +1,7 @@
+//! Policy use case and local evidence input. Advice never calls an actuator.
+mod domain;
+
+use domain::{health_advice, Health, HealthAdvice};
 use serde::{Deserialize, Serialize};
 use std::{
     ffi::OsString,
@@ -22,31 +26,10 @@ struct Evidence {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Health {
-    observed_ms: u64,
-    last_progress_ms: Option<u64>,
-    consecutive_stall_checks: u16,
-    running: Option<bool>,
-    last_recovery_ms: Option<u64>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 struct Candidate {
     id: String,
     artifact: String,
     rollback_attested: bool,
-}
-
-#[derive(Serialize, Debug, PartialEq)]
-#[serde(rename_all = "snake_case")]
-enum HealthAdvice {
-    InsufficientEvidence,
-    Healthy,
-    NotRunning,
-    Observe,
-    Cooldown,
-    InspectWithAlasd,
 }
 
 #[derive(Serialize)]
@@ -56,37 +39,6 @@ struct Advice<'a> {
     recovery_owner: &'static str,
     health: HealthAdvice,
     candidate_to_review: Option<&'a str>,
-}
-
-fn health_advice(now: u64, health: Option<&Health>) -> HealthAdvice {
-    let Some(h) = health else {
-        return HealthAdvice::InsufficientEvidence;
-    };
-    if h.observed_ms > now
-        || now - h.observed_ms > 30_000
-        || h.last_progress_ms.is_some_and(|p| p > h.observed_ms)
-        || h.last_recovery_ms.is_some_and(|r| r > now)
-    {
-        return HealthAdvice::InsufficientEvidence;
-    }
-    match h.running {
-        None => return HealthAdvice::InsufficientEvidence,
-        Some(false) => return HealthAdvice::NotRunning,
-        Some(true) => {}
-    }
-    let Some(progress) = h.last_progress_ms else {
-        return HealthAdvice::InsufficientEvidence;
-    };
-    if h.observed_ms - progress < 120_000 {
-        return HealthAdvice::Healthy;
-    }
-    if h.consecutive_stall_checks < 3 {
-        return HealthAdvice::Observe;
-    }
-    if h.last_recovery_ms.is_some_and(|r| now - r < 300_000) {
-        return HealthAdvice::Cooldown;
-    }
-    HealthAdvice::InspectWithAlasd
 }
 
 fn invalid(message: &'static str) -> io::Error {
@@ -151,7 +103,7 @@ fn advise<'a>(evidence: &'a Evidence, directory: &Path) -> io::Result<Advice<'a>
         )?;
         for c in evidence.candidates.iter().filter(|c| c.rollback_attested) {
             let candidate = artifact_path(directory, &c.artifact)?;
-            let e = crate::bench::policy_evidence(&baseline, &candidate, &c.id)?;
+            let e = crate::evidence::policy_evidence(&baseline, &candidate, &c.id)?;
             if e.eligible && e.paired_trials >= 5 && e.additional_failures == 0 {
                 let score = (
                     e.cpu_seconds_per_task_reduction_bps,

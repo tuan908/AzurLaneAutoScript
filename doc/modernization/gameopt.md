@@ -7,6 +7,8 @@ reviews local reports and points to operational controls; it does not
 run local system commands. `alasd` remains the owner of workers and recovery;
 use the existing [ALAS soak probe](soak-probe.md) for long-running worker, UI and log health.
 
+For source changes, see the [GameOpt context map](gameopt-architecture.md).
+
 ## Build and discover
 
 Use the `gameopt-windows-x64` artifact from the matching **passing** GitHub Actions run,

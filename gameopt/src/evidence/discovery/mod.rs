@@ -2,11 +2,10 @@ use serde::Serialize;
 use std::io::{self, Write};
 
 #[cfg(windows)]
-#[path = "windows.rs"]
 mod windows;
 
 #[derive(Serialize)]
-pub(crate) struct Report {
+struct Report {
     schema_version: u8,
     read_only: bool,
     host: Host,
@@ -45,7 +44,7 @@ fn role(image: &str) -> Option<&'static str> {
     .find_map(|(name, role)| image.eq_ignore_ascii_case(name).then_some(role))
 }
 
-pub(crate) fn collect() -> Report {
+fn collect() -> Report {
     let report = Report {
         schema_version: 1,
         read_only: true,
@@ -65,8 +64,18 @@ pub(crate) fn collect() -> Report {
     report
 }
 
+pub(crate) fn run(json: bool, out: &mut impl Write) -> io::Result<()> {
+    let report = collect();
+    if json {
+        serde_json::to_writer(&mut *out, &report).map_err(io::Error::other)?;
+        writeln!(out)
+    } else {
+        report.write_text(out)
+    }
+}
+
 impl Report {
-    pub(crate) fn write_text(&self, out: &mut impl Write) -> io::Result<()> {
+    fn write_text(&self, out: &mut impl Write) -> io::Result<()> {
         writeln!(
             out,
             "GameOpt discovery (read-only) on {} / {}",

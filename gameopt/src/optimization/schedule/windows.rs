@@ -321,7 +321,7 @@ mod tests {
                 .args([
                     "--ignored",
                     "--exact",
-                    "schedule::windows::tests::priority_fixture_child",
+                    "optimization::schedule::windows::tests::priority_fixture_child",
                 ])
                 .stdout(Stdio::null())
                 .stderr(Stdio::null())
