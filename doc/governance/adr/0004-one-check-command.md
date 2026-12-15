@@ -17,7 +17,10 @@ Status: accepted, 2026-11-28
   test), component tests in Chromium (Vitest browser mode), and the Playwright
   end-to-end tests against a disposable server (`dev_tools/e2e_server.sh`).
 
-Groups can run alone: `dev_tools/check.sh go`, `py`, `ui`.
+- GameOpt: Rust format, Clippy, tests and release build. A Windows job also runs the native
+  process-discovery fixture via this same entry point.
+
+Groups can run alone: `dev_tools/check.sh go`, `py`, `ui`, `gameopt`.
 
 ## Consequences
 
