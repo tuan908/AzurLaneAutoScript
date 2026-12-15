@@ -74,6 +74,8 @@ browser ── HTTP + SSE ──▶ alasd (Go)                       one per ALA
 
 ## Optional GameOpt tool
 
-[GameOpt](../modernization/gameopt.md) is a standalone, read-only Windows discovery CLI in
-`gameopt/`. It does not start with ALAS, access the dashboard API, or supervise workers. The
-existing soak probe remains the source for ALAS reliability measurements.
+[GameOpt](../modernization/gameopt.md) is a standalone CLI in `gameopt/` for Windows
+discovery, process telemetry, local benchmark evidence and advisory decisions. It does not
+start with ALAS, access the dashboard API, or supervise workers. Journal writes are only
+to an explicit local directory. The existing soak probe remains the source for ALAS
+reliability measurements.
