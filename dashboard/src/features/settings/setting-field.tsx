@@ -1,3 +1,11 @@
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxList,
+  ComboboxTrigger,
+} from "@ui-sdk/react/combobox";
 import { Field, FieldDescription, FieldError, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import { mergeProps, renderElement, type PartProps } from "@ui-sdk/react/primitive";
@@ -7,7 +15,6 @@ import { createContext, use, type ReactNode } from "react";
 
 import type { ConfigField, ConfigValue } from "@/api/client";
 import { Button } from "@/shared/ui/button";
-import { Select } from "@/shared/ui/select";
 
 import { Highlight } from "./highlight";
 import { SettingHelp } from "./setting-help";
@@ -84,8 +91,7 @@ function Label({ title }: { title?: string | undefined }) {
 
 function defaultLabelOf(field: ConfigField) {
   return (
-    field.options?.find((o) => String(o.value) === String(field.default))?.label ??
-    String(field.default)
+    field.options?.find((o) => Object.is(o.value, field.default))?.label ?? String(field.default)
   );
 }
 
@@ -171,25 +177,37 @@ function SwitchControl() {
 }
 
 function SelectControl() {
-  const { field, value, onChange } = useSettingField();
+  const { field, value, disabled, onChange } = useSettingField();
   const options = field.options ?? [];
-  const current = String(value);
-  const known = options.some((o) => String(o.value) === current);
-  // A value the schema doesn't list stays in the list, so the select can show it
-  const items = [
-    ...(known ? [] : [{ value: current, label: current }]),
-    ...options.map((o) => ({ value: String(o.value), label: o.label })),
-  ];
+  // Use typed identities so, for example, 3 and "3" stay distinct.
+  const current = JSON.stringify(value);
+  const choices = new Map(options.map((option) => [JSON.stringify(option.value), option]));
+  if (!choices.has(current)) choices.set(current, { value, label: String(value) });
+  const items = [...choices].map(([key, option]) => ({
+    value: key,
+    label: option.label,
+    keywords: [String(option.value)],
+  }));
+
   return (
-    <Select
-      id={controlId(field)}
+    <Combobox
       items={items}
       value={current}
+      disabled={disabled}
       onValueChange={(next) => {
-        const picked = options.find((o) => String(o.value) === next);
-        onChange(picked ? picked.value : next);
+        const picked = next === null ? undefined : choices.get(next);
+        if (picked) onChange(picked.value);
       }}
-    />
+    >
+      <div className="flex w-full min-w-0">
+        <ComboboxInput id={controlId(field)} placeholder="Search options…" />
+        <ComboboxTrigger aria-label={`Show options for ${field.label}`} />
+      </div>
+      <ComboboxContent>
+        <ComboboxEmpty>No matching options.</ComboboxEmpty>
+        <ComboboxList />
+      </ComboboxContent>
+    </Combobox>
   );
 }
 
@@ -251,7 +269,7 @@ function Control() {
   const { field } = useSettingField();
   const Editor = field.readOnly ? ReadOnlyValue : (CONTROLS[field.type] ?? TextControl);
   return (
-    <div className="flex min-w-0 items-center **:data-[slot=select-trigger]:w-full">
+    <div className="flex min-w-0 items-center">
       <Editor />
     </div>
   );

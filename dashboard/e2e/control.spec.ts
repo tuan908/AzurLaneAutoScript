@@ -160,7 +160,18 @@ test("edits a profile and reconnects to the same worker after closing the tab", 
     releaseSave();
     await expect(page.getByText("Saved 1 setting(s)")).toBeVisible();
 
+    const screenshotMethod = page.getByRole("combobox", { name: "Screenshot Method" });
+    await expect(screenshotMethod).toBeEnabled();
+    await screenshotMethod.fill("uiautomator");
+    await expect(page.getByRole("option", { name: "uiautomator2", exact: true })).toBeVisible();
+    await screenshotMethod.press("ArrowDown");
+    await screenshotMethod.press("Enter");
+    await page.getByRole("button", { name: "Save (1)" }).click();
+    await expect(page.getByText("Saved 1 setting(s)")).toBeVisible();
+
     await page.reload();
+    await page.getByLabel("Search settings").fill("Alas.Emulator.ScreenshotMethod");
+    await expect(screenshotMethod).toHaveValue("uiautomator2");
     await page.getByLabel("Search settings").fill("Alas.Emulator.Serial");
     await expect(editSerial()).toHaveValue("127.0.0.1:19999");
     await editSerial().fill("127.0.0.1:20000");

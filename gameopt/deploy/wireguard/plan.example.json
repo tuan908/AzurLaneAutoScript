@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "package": "com.example.replace_this",
+  "relay_endpoint": "203.0.113.1:51820",
+  "relay_listen_port": 51820,
+  "android_tunnel_ip": "10.66.0.2",
+  "relay_tunnel_ip": "10.66.0.1",
+  "android_public_key": "REPLACE_WITH_ANDROID_PUBLIC_KEY",
+  "relay_public_key": "REPLACE_WITH_RELAY_PUBLIC_KEY",
+  "destinations": ["198.51.100.22", "192.0.2.17"]
+}

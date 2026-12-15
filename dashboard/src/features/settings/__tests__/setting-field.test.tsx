@@ -1,9 +1,14 @@
+import { createAgent } from "@ui-sdk/react/agent";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { userEvent } from "vitest/browser";
 
 import type { ConfigField, ConfigValue } from "@/api/client";
 
 import { SettingField } from "../setting-field";
+
+const agent = createAgent();
 
 const field = (overrides: Partial<ConfigField> = {}): ConfigField => ({
   path: "Alas.Emulator.Serial",
@@ -101,9 +106,92 @@ describe("SettingField", () => {
     });
     const select = screen.getByRole("combobox", { name: "Screenshot method" });
     await expect.element(select).toHaveAttribute("id", "f-Alas.Emulator.ScreenshotMethod");
-    await select.click();
+    await screen.getByRole("button", { name: "Show options for Screenshot method" }).click();
     await screen.getByRole("option", { name: "Three" }).click();
     expect(onChange).toHaveBeenCalledWith(3);
+  });
+
+  it("filters with the keyboard and commits only the selected typed option", async () => {
+    const { screen, onChange } = await renderField({
+      field: field({
+        type: "select",
+        options: [
+          { value: "3", label: "Text three" },
+          { value: 3, label: "Numeric three" },
+        ],
+      }),
+      value: "3",
+      error: "Choose a valid value",
+    });
+    const input = screen.getByRole("combobox", { name: "Serial" });
+    await expect.element(input).toHaveValue("Text three");
+    await expect
+      .element(input)
+      .toHaveAccessibleDescription("Alas.Emulator.Serial Choose a valid value");
+    await input.fill("numeric");
+    await expect.element(screen.getByRole("option", { name: "Numeric three" })).toBeVisible();
+    await expect
+      .element(screen.getByRole("option", { name: "Text three" }))
+      .not.toBeInTheDocument();
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.keyboard("{ArrowDown}{Enter}");
+    expect(onChange.mock.calls).toEqual([[3]]);
+  });
+
+  it("exposes the named control and its choices through the UI SDK bridge", async () => {
+    const setting = field({
+      type: "select",
+      options: [
+        { value: "auto", label: "Auto" },
+        { value: 3, label: "Three" },
+      ],
+    });
+    function ControlledSetting() {
+      const [value, setValue] = useState<ConfigValue>("auto");
+      return (
+        <SettingField
+          field={setting}
+          value={value}
+          edited={value !== "auto"}
+          changed={value !== "auto"}
+          showKey={false}
+          disabled={false}
+          onChange={setValue}
+        />
+      );
+    }
+    const screen = await render(<ControlledSetting />);
+    const entry = agent.snapshot().find((item) => item.component === "combobox");
+    expect(entry?.label).toBe("Serial");
+    const option = entry?.items?.find((item) => item.label === "Three");
+    if (!entry || !option) throw new Error("The named choice was not discoverable");
+    const result = await agent.act({
+      steps: [{ ref: entry.ref, action: "setValue", args: [option.value] }],
+    });
+    expect(result.ok, result.error?.message).toBe(true);
+    await expect.element(screen.getByRole("combobox", { name: "Serial" })).toHaveValue("Three");
+  });
+
+  it("restores an unlisted saved value when a search is dismissed", async () => {
+    const { screen, onChange } = await renderField({
+      field: field({ type: "select", options: [{ value: "auto", label: "Auto" }] }),
+      value: "legacy",
+    });
+    const input = screen.getByRole("combobox", { name: "Serial" });
+    await expect.element(input).toHaveValue("legacy");
+    await input.fill("unmatched");
+    await expect.element(screen.getByText("No matching options.")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(input).toHaveValue("legacy");
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps a disabled select out of keyboard editing", async () => {
+    const { screen } = await renderField({
+      field: field({ type: "select", options: [{ value: "auto", label: "Auto" }] }),
+      disabled: true,
+    });
+    await expect.element(screen.getByRole("combobox", { name: "Serial" })).toBeDisabled();
   });
 
   it("shows a read-only value as text", async () => {
