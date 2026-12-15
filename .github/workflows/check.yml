@@ -42,3 +42,21 @@ jobs:
         shell: bash
         env:
           RUSTUP_TOOLCHAIN: 1.85.0
+      - name: Stage tested GameOpt executable
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $out = 'gameopt-dist'
+          New-Item -ItemType Directory -Path $out | Out-Null
+          Copy-Item gameopt/target/release/gameopt.exe "$out/gameopt.exe"
+          $hash = (Get-FileHash "$out/gameopt.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content "$out/SHA256SUMS.txt" -Value "$hash  gameopt.exe" -Encoding ascii
+          $commit = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0) { throw 'Unable to identify the built revision' }
+          Set-Content "$out/SOURCE.txt" -Value $commit -Encoding ascii
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: gameopt-windows-x64
+          path: gameopt-dist/
+          if-no-files-found: error
+          retention-days: 7

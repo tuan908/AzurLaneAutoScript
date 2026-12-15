@@ -1,13 +1,18 @@
 # GameOpt: measure before tuning
 
 GameOpt is an opt-in Rust CLI for running and evaluating Windows + MuMu optimization
-experiments alongside ALAS. It does not start with ALAS, alter emulator settings, add a
-daemon, or require dashboard access. `alasd` remains the owner of workers and recovery;
+experiments alongside ALAS. Nothing starts or applies automatically. The dashboard
+GameOpt page (open **GameOpt** in the top bar, or `/dashboard/#/tools/gameopt`)
+reviews local reports and points to operational controls; it does not
+run local system commands. `alasd` remains the owner of workers and recovery;
 use the existing [ALAS soak probe](soak-probe.md) for long-running worker, UI and log health.
 
 ## Build and discover
 
-Use a native Windows terminal, not WSL:
+Use the `gameopt-windows-x64` artifact from the matching **passing** GitHub Actions run,
+or build in a native Windows terminal, not WSL. The artifact is a test build, not a
+signed release; `SOURCE.txt` identifies the compiled Git revision and `SHA256SUMS.txt`
+lets you verify the extracted executable.
 
 ```powershell
 cargo build --locked --release --manifest-path gameopt/Cargo.toml
@@ -27,6 +32,12 @@ that you collected separately. It does not execute a binary or expose the paths 
 device identifiers. Neither a known filename nor an ADB listing establishes a verified
 MuMu version, installation, or mapping between an ALAS profile, a Windows PID and a guest.
 Compare against Task Manager and your running MuMu instances on the workstation.
+
+`mumu --exe ABSOLUTE_EXE` reads the Windows executable's file-version resource without
+launching it. To reconcile transport evidence, add `--instances UI_PORTS.json
+--adb-devices SNAPSHOT.txt`. Use UI-exported records such as
+`[{"index":0,"adb_port":16384}]` and a current UTF-8 ADB snapshot. The command checks
+the declared port against the snapshot; it does not infer ports or assert guest identity.
 
 ## Measure, compare and decide
 
@@ -97,7 +108,7 @@ equal its artifact's profile; times must share a single monotonic origin):
 }
 ```
 
-## Manual changes and rollback
+## Manual experiment journal
 
 Use supported MuMu settings only. Make a restore plan and hash your recorded baseline
 and candidate snapshots using the same reproducible method. Keep snapshots private.
@@ -108,7 +119,69 @@ After independently confirming each state, use `journal applied DIR OBSERVED_SHA
 `journal inspect DIR` after any interruption. The journal records your evidence, not
 the actual device configuration. A missing or invalid preparation is a stop signal.
 Staging protects committed records from interrupted writes; physical power-loss
-directory-entry durability on Windows is not established. No command restores settings.
+directory-entry durability on Windows is not established. No journal subcommand restores settings.
+
+## Opt-in Windows and Android tuning
+
+Stop the ALAS workload before changing display geometry. Confirm the guest/instance in
+MuMu and connect it yourself using the vendor-documented local ADB port. The following
+command only talks to an **already running** ADB server on localhost; it never starts
+one. An unrecognized MuMu guest or stale boot identity is refused.
+
+```powershell
+$serial = '127.0.0.1:16384' # replace with this instance's verified port
+$before = & $g tune display-size $serial | ConvertFrom-Json
+& $g tune display-size $serial --boot-id $before.boot_id --expect $before.override_size --set 960x540
+# After the manual test, restore the exact recorded setting:
+& $g tune display-size $serial --boot-id $before.boot_id --expect 960x540 --set $before.override_size
+```
+
+Do not allow other ADB/GUI writers or benchmarks to change the same setting at the
+same time. Android display override is not the MuMu host renderer FPS or resolution
+setting. A changed aspect ratio can break screenshot recognition or touch mapping.
+If any mutation result is unknown, inspect again; do not blindly repeat it.
+Do not assume reboot restores the setting.
+
+For one Windows VM, supply the verified process image path and capture the returned
+creation time and priority before applying anything:
+
+```powershell
+$vmPid = 1234 # replace with the confirmed MuMu VM PID
+$image = (Get-Process -Id $vmPid).Path
+$vm = & $g schedule inspect $vmPid $image | ConvertFrom-Json
+# Example only, if the observed priority is normal:
+& $g schedule apply $vmPid $image $vm.created_100ns normal below-normal
+& $g schedule restore $vmPid $image $vm.created_100ns below-normal normal
+```
+
+A group manifest for `schedule group-plan MANIFEST.json` and
+`schedule group-apply MANIFEST.json` has schema version 1 and 2–16 distinct entries
+with `pid`, `image`, `created_100ns`, `current` and `target`. Group entries are
+restricted to transitions between `normal` and `below-normal`. The tool verifies all
+members before trying changes and attempts guarded compensation on partial failure.
+It does not make independent OS writes atomic or guarantee crash recovery. Do not
+run other priority-changing tools at the same time. Retain
+the receipt and inspect any member for which compensation could not be verified.
+
+## Recovery via ALAS
+
+The recovery CLI uses the existing authenticated plaintext HTTP listener on
+`127.0.0.1` only. Provide the password to the process via `GAMEOPT_ALASD_TOKEN`;
+do not paste it into a report, pass it as an argument, or persist it as a global
+environment variable. The credentials never go through DNS or a proxy.
+The commands are:
+
+```text
+gameopt recover show PORT PROFILE
+gameopt recover enable-stall PORT PROFILE --confirm
+gameopt recover disable-stall PORT PROFILE --confirm
+```
+
+This changes only the selected profile’s restart-on-stall setting and checks persisted
+state. It does not directly restart a worker or MuMu process. The existing daemon
+retains ownership of cooldowns, restart budgets and takeover behavior. If the result is
+unknown, run `show` first. Disable it during a controlled baseline if it was not part
+of that baseline, and do not alter other recovery policy fields.
 
 ## Direct route vs. relay
 
@@ -119,18 +192,24 @@ Compare 3–8 pairs with `network compare DIRECT.json RELAY.json DIRECT.json REL
 DIRECT.json RELAY.json` (use ≥20 observations per arm and both orders across pairs).
 Keep the direct route unless every paired window clears the latency and reliability gates.
 TCP connection time is not game RTT; connect failures are not packet loss. The tool does
-not authenticate a manually chosen route, install a VPN, or change routing.
+not authenticate a manually chosen route or change routing. For a ready-to-import
+Android WireGuard profile and a scoped relay/firewall configuration, use the
+[operator guide](../../gameopt/deploy/wireguard/README.md). Android VPN consent,
+relay provisioning and tunnel activation remain explicit operator actions. Turn the
+tunnel off in the official app to return to the direct path.
 
 ## Live validation before claiming an improvement
 
 - Native Windows CI exercises synthetic Win32 fixtures, not your installed MuMu.
-- Verify exact MuMu version and guest/instance mapping before implementing configuration
-  writes; run crash/rollback, missing permission, PID reuse and multi-instance scenarios.
+- Verify exact MuMu version and guest/instance mapping before using configuration
+  controls on your workstation; run crash/rollback, missing permission, PID reuse and multi-instance scenarios.
 - Measure actual games and ALAS workloads and verify no functional regression. Report
   the workload, denominator, sample counts and raw data; do not claim 100× from a
   request count, a synthetic fixture or a single run.
-- This version does not implement relay provisioning, WireGuard/Android per-app
-  routing, dashboard controls, automatic emulator changes/recovery, or multi-instance
-  scheduling. These need verified platform interfaces and live tests.
+- This version does not implement multipath or automatic relay switching, undocumented
+  MuMu host settings, automatic emulator power cycling, or hands-off tuning. Do not
+  infer any of these capabilities from an observed benchmark result.
 
-Run `dev_tools/check.sh gameopt` (format, Clippy, tests and release build).
+Run `dev_tools/check.sh gameopt` (format, Clippy, tests and release build). On Linux,
+then run `dev_tools/check.sh gameopt-contract` to verify the compiled CLI against an
+authenticated, isolated ALAS API fixture.

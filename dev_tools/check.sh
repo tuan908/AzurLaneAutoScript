@@ -3,13 +3,13 @@
 # CI runs it too (.github/workflows/check.yml). Exit code 0 means all passed.
 #
 #   dev_tools/check.sh            all checks
-#   dev_tools/check.sh go py ui gameopt   only some groups
+#   dev_tools/check.sh go py ui gameopt gameopt-contract   only some groups
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 export PATH="$HOME/.local/go/bin:$HOME/.local/bin:$HOME/.bun/bin:$PATH"
 
 groups=("$@")
-[[ $# -eq 0 ]] && groups=(go py ui gameopt)
+[[ $# -eq 0 ]] && groups=(go py ui gameopt gameopt-contract)
 
 step() { printf '\n== %s\n' "$*"; }
 
@@ -83,8 +83,17 @@ for group in "${groups[@]}"; do
             cargo build --locked --release
         )
         ;;
+    gameopt-contract)
+        step "gameopt: test the native CLI against the authenticated alasd API"
+        gameopt_bin="$PWD/gameopt/target/release/gameopt"
+        if [[ ! -x "$gameopt_bin" ]]; then
+            echo "Build GameOpt first: dev_tools/check.sh gameopt" >&2
+            exit 1
+        fi
+        (cd alasd && ALAS_GAMEOPT_TEST_BINARY="$gameopt_bin" go test -count=1 ./internal/api -run '^TestGameOptRecoveryCLI$')
+        ;;
     *)
-        printf 'Unknown group %s (go, py, ui, gameopt)\n' "$group" >&2
+        printf 'Unknown group %s (go, py, ui, gameopt, gameopt-contract)\n' "$group" >&2
         exit 2
         ;;
     esac

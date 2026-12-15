@@ -135,8 +135,18 @@ const health = createRoute({
   ),
 );
 
+const gameOpt = createRoute({
+  getParentRoute: () => root,
+  path: "/tools/gameopt",
+}).lazy(() =>
+  import("../features/gameopt/gameopt").then(({ GameOptPage }) =>
+    createLazyRoute("/tools/gameopt")({ component: GameOptPage }),
+  ),
+);
+
 const routeTree = root.addChildren([
   index,
+  gameOpt,
   instance.addChildren([instanceIndex, overview, scheduler, logs, settings, health]),
 ]);
 export const router = createRouter({

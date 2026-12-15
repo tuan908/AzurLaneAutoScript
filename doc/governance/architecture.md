@@ -75,7 +75,8 @@ browser ── HTTP + SSE ──▶ alasd (Go)                       one per ALA
 ## Optional GameOpt tool
 
 [GameOpt](../modernization/gameopt.md) is a standalone CLI in `gameopt/` for Windows
-discovery, process telemetry, local benchmark evidence and advisory decisions. It does not
-start with ALAS, access the dashboard API, or supervise workers. Journal writes are only
-to an explicit local directory. The existing soak probe remains the source for ALAS
-reliability measurements.
+discovery, telemetry, benchmarks and explicit operational controls. It does not
+start with ALAS or supervise workers. Its recovery command delegates policy changes to
+the authenticated loopback `alasd` API. The dashboard reviews local reports; it does
+not shell out or modify emulator settings. Existing soak probes continue to measure
+ALAS reliability.
