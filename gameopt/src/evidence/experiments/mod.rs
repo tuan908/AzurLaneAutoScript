@@ -52,7 +52,7 @@ pub(crate) fn run(args: &[OsString], out: &mut impl Write) -> io::Result<()> {
                 None,
             )
             .map_err(invalid)?;
-            serde_json::json!({
+            let mut value = serde_json::json!({
                 "schema_version": 1,
                 "pair_count": report.policy_evidence.paired_trials,
                 "baseline_profile": report.baseline_profile,
@@ -64,7 +64,11 @@ pub(crate) fn run(args: &[OsString], out: &mut impl Write) -> io::Result<()> {
                 "decision": report.decision,
                 "policy_evidence": report.policy_evidence,
                 "evidence_scope": "operator_supplied_trials_not_an_optimization_or_release_approval"
-            })
+            });
+            if let Some(treatment) = report.treatment {
+                value["treatment"] = serde_json::to_value(treatment).map_err(io::Error::other)?;
+            }
+            value
         }
         [sub, path] if sub == "validate" => {
             let mut a = read(Path::new(path))?;

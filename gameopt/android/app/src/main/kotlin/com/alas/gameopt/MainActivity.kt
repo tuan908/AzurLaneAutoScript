@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
@@ -17,6 +18,7 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var summary: TextView
     private lateinit var importButton: Button
+    private lateinit var cancelImportButton: Button
     private lateinit var connectButton: Button
     private lateinit var stopButton: Button
     private lateinit var clearButton: Button
@@ -62,6 +64,7 @@ class MainActivity : Activity() {
                 status.text = "No local file picker is available."
             }
         }
+        cancelImportButton = column.button("Cancel profile import") { Session.cancelImport() }
         connectButton = column.button("Connect relay") { connect() }
         stopButton = column.button("Disconnect relay") { Session.disconnect(this) }
         clearButton = column.button("Clear imported profile") { Session.clear() }
@@ -70,6 +73,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        Session.expireImport()
         Session.listener = ::render
         render()
     }
@@ -92,7 +96,8 @@ class MainActivity : Activity() {
         status.text = Session.message
         summary.text = if (profile == null) "No profile loaded" else
             "App: ${profile.packageName}\nRelay: ${profile.endpoint}\nIPv4 destinations: ${profile.routeCount}"
-        importButton.isEnabled = ready && !Session.active
+        importButton.isEnabled = Session.canImport
+        cancelImportButton.visibility = if (Session.importing) View.VISIBLE else View.GONE
         connectButton.isEnabled = ready && profile != null && !Session.active
         stopButton.isEnabled = ready && Session.active
         clearButton.isEnabled = ready && profile != null && !Session.active
@@ -120,7 +125,18 @@ class MainActivity : Activity() {
                 val uri = data?.data ?: return
                 if (uri.scheme != "content") return
                 val resolver = applicationContext.contentResolver
-                Session.load { resolver.openInputStream(uri) }
+                Session.load { cancellation ->
+                    val descriptor = resolver.openAssetFileDescriptor(uri, "r", cancellation)
+                    descriptor?.let {
+                        try {
+                            // The descriptor's AutoCloseInputStream owns it once created.
+                            it.createInputStream()
+                        } catch (error: Exception) {
+                            runCatching { it.close() }
+                            throw error
+                        }
+                    }
+                }
             }
         }
     }

@@ -66,6 +66,16 @@ the declared port against the snapshot; it does not infer ports or assert guest 
    It recomputes the paired comparisons and does not start, stop or supervise anything.
    An approved rollback attestation is an operator statement, not proof of a safe actuator.
 
+For unchanged dimensions and FPS (for example, a priority change), keep the version-1
+artifact below. For a display experiment (including a guest display override), set
+`"schema_version": 2` and `"treatment": "display_resolution"` in **both** files.
+Record the actual width and height for each arm and keep FPS, workload, host, emulator
+version and timings identical. For a frame-rate experiment, use
+`"treatment": "frame_rate"` in both files and vary only FPS. The comparator rejects
+mixed versions, different treatment declarations, an unchanged treatment, and drift in
+any non-treatment field. Do not use two treatments in one comparison. GameOpt does not
+verify that the operator changed the declared setting.
+
 Benchmark artifact (synthetic structure; include 7–200 trials, not just one):
 
 ```json

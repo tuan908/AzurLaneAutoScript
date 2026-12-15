@@ -31,7 +31,10 @@ version is 8.0 (API 26). Verify the APK's checksum before manual installation.
    WireGuard profile**, and verify the exact app ID, relay address and route count.
    The input requires one included app, one relay with a literal IPv4 endpoint,
    one private local IPv4 /32, and 1–32 IPv4 /32 destinations. IPv6, exclusions,
-   default routes and custom DNS are rejected.
+   default routes and custom DNS are rejected. Cancel is available while the file is being read.
+   Imports time out after 15 seconds; a cancelled or expired read cannot replace
+   the currently loaded profile; the last successful import remains available. A file provider may ignore cancellation, so
+   use a locally stored file if the app reports that its bounded readers are busy.
 3. Select **Connect relay** and grant Android's system VPN consent. **Relay
    enabled** means the VPN interface was brought up, not that a handshake succeeded.
    Check handshake and transfer on your relay and confirm an untargeted app

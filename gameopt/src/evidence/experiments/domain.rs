@@ -5,7 +5,7 @@ const MIN_TRIALS: usize = 7;
 const MAX_TRIALS: usize = 200;
 const MAX_SECONDS: f64 = 86_400.0;
 
-#[derive(Deserialize, PartialEq)]
+#[derive(Clone, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Setup {
     workload: String,
@@ -30,10 +30,50 @@ pub(super) struct Trial {
     capture_p95_ms: f64,
 }
 
+#[derive(Clone, Copy, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+enum Treatment {
+    FrameRate,
+    DisplayResolution,
+}
+
+// Missing is allowed only for v1; explicit null is never a valid treatment.
+fn present_treatment<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Treatment>, D::Error> {
+    Treatment::deserialize(deserializer).map(Some)
+}
+
+#[derive(Serialize)]
+pub(super) struct FrameRate {
+    fps: u32,
+}
+
+#[derive(Serialize)]
+pub(super) struct Resolution {
+    width: u32,
+    height: u32,
+}
+
+#[derive(Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub(super) enum TreatmentReport {
+    FrameRate {
+        baseline: FrameRate,
+        candidate: FrameRate,
+    },
+    DisplayResolution {
+        baseline: Resolution,
+        candidate: Resolution,
+    },
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Artifact {
     schema_version: u32,
+    #[serde(default, deserialize_with = "present_treatment")]
+    treatment: Option<Treatment>,
     setup: Setup,
     pub(super) profile: String,
     pub(super) trials: Vec<Trial>,
@@ -63,6 +103,7 @@ pub(super) struct Comparison {
     pub(super) blocked_by: Vec<&'static str>,
     pub(super) decision: &'static str,
     pub(super) policy_evidence: PolicyEvidence,
+    pub(super) treatment: Option<TreatmentReport>,
 }
 
 fn short_label(label: &str) -> bool {
@@ -71,7 +112,7 @@ fn short_label(label: &str) -> bool {
 
 pub(super) fn validate(a: &mut Artifact) -> Result<(), String> {
     let s = &a.setup;
-    if a.schema_version != 1
+    if !matches!((a.schema_version, a.treatment), (1, None) | (2, Some(_)))
         || ![&s.workload, &s.host, &s.emulator_version, &a.profile]
             .into_iter()
             .all(|field| short_label(field))
@@ -145,6 +186,59 @@ pub(crate) struct PolicyEvidence {
     pub(crate) eligible: bool,
 }
 
+fn compare_setups(
+    baseline: &Artifact,
+    candidate: &Artifact,
+) -> Result<Option<TreatmentReport>, String> {
+    const SETUP_MISMATCH: &str =
+        "comparison requires matching setups and pair IDs, and distinct profiles";
+    if baseline.schema_version != candidate.schema_version {
+        return Err("comparison requires matching artifact schema versions".into());
+    }
+    let b = &baseline.setup;
+    let c = &candidate.setup;
+    let mut normalized = c.clone();
+    let report = match (baseline.treatment, candidate.treatment) {
+        (None, None) => None,
+        (Some(Treatment::FrameRate), Some(Treatment::FrameRate)) if b.fps != c.fps => {
+            normalized.fps = b.fps;
+            Some(TreatmentReport::FrameRate {
+                baseline: FrameRate { fps: b.fps },
+                candidate: FrameRate { fps: c.fps },
+            })
+        }
+        (Some(Treatment::DisplayResolution), Some(Treatment::DisplayResolution))
+            if (b.width, b.height) != (c.width, c.height) =>
+        {
+            (normalized.width, normalized.height) = (b.width, b.height);
+            Some(TreatmentReport::DisplayResolution {
+                baseline: Resolution {
+                    width: b.width,
+                    height: b.height,
+                },
+                candidate: Resolution {
+                    width: c.width,
+                    height: c.height,
+                },
+            })
+        }
+        _ => {
+            return Err(
+                "both arms must declare the same treatment and its setting must change".into(),
+            )
+        }
+    };
+    if b != &normalized {
+        return Err(if report.is_some() {
+            "non-treatment setup fields must match"
+        } else {
+            SETUP_MISMATCH
+        }
+        .into());
+    }
+    Ok(report)
+}
+
 pub(super) fn evaluate(
     mut baseline: Artifact,
     mut candidate: Artifact,
@@ -155,8 +249,8 @@ pub(super) fn evaluate(
     if expected_profile.is_some_and(|expected| expected != candidate.profile) {
         return Err("candidate artifact profile does not match the requested profile".into());
     }
-    if baseline.setup != candidate.setup
-        || baseline.profile == candidate.profile
+    let treatment = compare_setups(&baseline, &candidate)?;
+    if baseline.profile == candidate.profile
         || !baseline
             .trials
             .iter()
@@ -228,6 +322,7 @@ pub(super) fn evaluate(
         blocked_by: gates,
         decision,
         policy_evidence: evidence,
+        treatment,
     })
 }
 

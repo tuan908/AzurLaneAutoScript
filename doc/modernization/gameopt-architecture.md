@@ -24,8 +24,9 @@ the existing authenticated ALAS surface for recovery. It does not run GameOpt co
 The [Android companion](../../gameopt/android/README.md) is another explicit
 consumer of Connectivity artifacts: a locally imported WireGuard profile crosses
 the boundary; neither the desktop CLI nor the dashboard can toggle the guest VPN.
-No schema version, CLI command, actuator gate, or network default changed in this
-source-layout refactor.
+The CLI keeps version-1 benchmark inputs compatible. Version-2 inputs explicitly
+name the one treatment allowed to change; comparisons continue to produce version-1
+reports, with optional treatment metadata for the dashboard.
 
 ## Vocabulary for changes
 

@@ -76,6 +76,30 @@ describe("GameOpt local artifact validation", () => {
     expect(JSON.stringify(result)).not.toContain("secret host label");
   });
 
+  it("shows the deliberately changed resolution without exposing profile labels", () => {
+    const result = summarizeArtifact(
+      JSON.stringify({
+        schema_version: 1,
+        pair_count: 7,
+        baseline: summary,
+        candidate: summary,
+        decision: "promising_in_supplied_trials",
+        blocked_by: [],
+        evidence_scope: "operator_supplied_trials_not_an_optimization_or_release_approval",
+        treatment: {
+          kind: "display_resolution",
+          baseline: { width: 1280, height: 720, secret: "private data" },
+          candidate: { width: 960, height: 540 },
+        },
+      }),
+    );
+    expect(result.metrics).toContainEqual({
+      label: "Tested display resolution",
+      value: "1280×720 → 960×540",
+    });
+    expect(JSON.stringify(result)).not.toContain("private data");
+  });
+
   it("shows dry-run policy while dropping untrusted free-form candidate IDs", () => {
     const result = summarizeArtifact(
       JSON.stringify({

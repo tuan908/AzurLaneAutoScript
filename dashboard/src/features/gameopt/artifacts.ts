@@ -92,6 +92,7 @@ function summarizeDocument(value: unknown): ArtifactSummary | undefined {
       decision,
       pair_count: count,
       blocked_by: gates,
+      treatment,
     } = comparison.data;
     return {
       kind: "comparison",
@@ -102,6 +103,21 @@ function summarizeDocument(value: unknown): ArtifactSummary | undefined {
           : "These are operator-supplied trials, not optimization or release approval.",
       metrics: [
         metric("Paired trials", count),
+        ...(treatment?.kind === "display_resolution"
+          ? [
+              metric(
+                "Tested display resolution",
+                `${treatment.baseline.width}×${treatment.baseline.height} → ${treatment.candidate.width}×${treatment.candidate.height}`,
+              ),
+            ]
+          : treatment?.kind === "frame_rate"
+            ? [
+                metric(
+                  "Tested frame rate",
+                  `${treatment.baseline.fps} → ${treatment.candidate.fps} FPS`,
+                ),
+              ]
+            : []),
         metric(
           "Median CPU seconds/task (baseline → candidate)",
           arrow(b.cpu_seconds_per_task.median, c.cpu_seconds_per_task.median, 3),

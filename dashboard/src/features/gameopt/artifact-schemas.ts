@@ -40,9 +40,19 @@ const totals = z.object({
   trial_capture_p95_ms: stats,
   failures: count,
 });
+const resolution = z.object({
+  width: count.min(1).max(4_294_967_295),
+  height: count.min(1).max(4_294_967_295),
+});
+const frameRate = z.object({ fps: count.min(1).max(4_294_967_295) });
+const treatment = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("display_resolution"), baseline: resolution, candidate: resolution }),
+  z.object({ kind: z.literal("frame_rate"), baseline: frameRate, candidate: frameRate }),
+]);
 export const Comparison = z.object({
   schema_version: version,
   pair_count: count.min(7).max(200),
+  treatment: treatment.optional(),
   baseline: totals,
   candidate: totals,
   decision: z.enum(["do_not_recommend", "promising_in_supplied_trials", "insufficient_evidence"]),
