@@ -4,13 +4,7 @@ import { Button } from "@/shared/ui/button";
 
 import type { useConfigEditor } from "./use-config-editor";
 
-export function SaveBar({
-  editor,
-  saveBlocked,
-}: {
-  editor: ReturnType<typeof useConfigEditor>;
-  saveBlocked: boolean;
-}) {
+export function SaveBar({ editor }: { editor: ReturnType<typeof useConfigEditor> }) {
   const { edits, errors, conflict } = editor;
   const editCount = Object.keys(edits).length;
   const fieldErrors = Object.entries(errors);
@@ -64,11 +58,7 @@ export function SaveBar({
         <Button disabled={!editCount || editor.busy} onClick={editor.discard}>
           Discard
         </Button>
-        <Button
-          variant="primary"
-          disabled={!editCount || editor.blocked || saveBlocked}
-          onClick={editor.submit}
-        >
+        <Button variant="primary" disabled={!editor.canSave} onClick={editor.submit}>
           Save{editCount ? ` (${editCount})` : ""}
         </Button>
       </div>

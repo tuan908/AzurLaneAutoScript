@@ -8,7 +8,7 @@ import { ApiErrorBodySchema } from "@/api/schemas";
 import { changeDraft, draftValue, type Draft } from "./config-draft";
 import { configQuery } from "./queries";
 
-export function useConfigEditor(id: string) {
+export function useConfigEditor(id: string, schemaReady: boolean) {
   const qc = useQueryClient();
   const doc = useQuery(configQuery(id));
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -43,7 +43,8 @@ export function useConfigEditor(id: string) {
   });
   const stale = !!draft && !!doc.data && draft.baseline.revision !== doc.data.revision;
   const busy = save.isPending || refreshing;
-  const blocked = busy || doc.isError || conflict || stale;
+  const blocked = busy || !schemaReady || !doc.isSuccess || conflict || stale;
+  const canSave = !blocked && draft !== null;
   return {
     doc,
     edits: draft?.edits ?? {},
@@ -52,6 +53,7 @@ export function useConfigEditor(id: string) {
     conflict: conflict || stale,
     busy,
     blocked,
+    canSave,
     error: save.error,
     valueOf: (field: ConfigField) => draftValue(draft, doc.data, field.path),
     change(field: ConfigField, value: ConfigValue) {
@@ -67,7 +69,7 @@ export function useConfigEditor(id: string) {
       save.reset();
     },
     submit() {
-      if (lock.current || blocked || !draft) return;
+      if (lock.current || !canSave) return;
       lock.current = true;
       setNotice(null);
       save.mutate(draft);

@@ -119,6 +119,53 @@ test("keeps settings actions in the layout and identifies invalid fields after S
   await expect(page.getByRole("status").filter({ hasText: "Saved 1 setting(s)" })).toHaveCount(1);
 });
 
+test("uses the same settings save guard for the button and keyboard", async ({ page }) => {
+  let schemaUnavailable = true;
+  const saves: unknown[] = [];
+  await mockDashboard(page, (route) => {
+    const url = new URL(route.request().url());
+    if (
+      url.pathname === `${settingsPath}/schema` &&
+      url.searchParams.get("lang") === "zh-CN" &&
+      schemaUnavailable
+    ) {
+      return route.fulfill({
+        status: 400,
+        json: { error: { code: "invalid_schema", message: "Schema unavailable" } },
+      });
+    }
+    if (url.pathname === settingsPath && route.request().method() === "PATCH") {
+      saves.push(route.request().postDataJSON());
+      return route.fulfill({
+        json: { revision: "abcdef0123456789", applied: { "Sample.Parameters.Value0": "edited" } },
+      });
+    }
+    return sampleSettings(route);
+  });
+
+  await page.goto(`${origin}/dashboard/#/alas/settings?task=Sample`);
+  const input = page.getByRole("textbox", { name: "Value 0", exact: true });
+  await input.fill("edited");
+  await page.getByRole("combobox", { name: "Settings language" }).click();
+  await page.getByRole("option", { name: "zh-CN" }).click();
+  const retry = page.getByRole("button", { name: "Retry settings schema" });
+  await expect(retry).toBeVisible();
+  await page.keyboard.press("Control+s");
+  // Keyboard dispatch means the old implementation starts a PATCH immediately.
+  await page
+    .waitForResponse((response) => response.request().method() === "PATCH", { timeout: 350 })
+    .catch(() => undefined);
+  expect(saves).toEqual([]);
+
+  schemaUnavailable = false;
+  await retry.click();
+  await expect(input).toHaveValue("edited");
+  await expect(page.getByRole("button", { name: "Save (1)", exact: true })).toBeEnabled();
+  await page.keyboard.press("Control+s");
+  await expect(page.getByRole("status").filter({ hasText: "Saved 1 setting(s)" })).toBeVisible();
+  expect(saves).toHaveLength(1);
+});
+
 test("explains a rejected password and allows a successful retry", async ({ page }) => {
   await mockDashboard(page, (route) => {
     if (new URL(route.request().url()).pathname !== "/api/v1/instances") return;

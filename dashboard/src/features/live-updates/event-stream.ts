@@ -76,14 +76,17 @@ export function startEventStream(options: TransportOptions): () => void {
     };
     const decoder = new EventDecoder();
     let reader: ReadableStreamDefaultReader<string> | undefined;
+    let body: Response["body"] = null;
     try {
       options.onConnecting();
       arm();
       const response = await options.open(controller.signal);
-      if (!response.ok || !response.body) throw new Error(`SSE returned HTTP ${response.status}`);
+      body = response.body;
+      controller.signal.throwIfAborted();
+      if (!response.ok || !body) throw new Error(`SSE returned HTTP ${response.status}`);
       if (!response.headers.get("content-type")?.includes("text/event-stream"))
         throw new Error("Unexpected SSE content type");
-      reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
+      reader = body.pipeThrough(new TextDecoderStream()).getReader();
       const cancelRead = () => {
         void reader?.cancel().catch(() => undefined);
       };
@@ -113,8 +116,13 @@ export function startEventStream(options: TransportOptions): () => void {
       clearTimeout(watchdog);
       controller.abort();
       lifetime.signal.removeEventListener("abort", stop);
-      await reader?.cancel().catch(() => undefined);
-      reader?.releaseLock();
+      if (reader) {
+        await reader.cancel().catch(() => undefined);
+        reader.releaseLock();
+      } else {
+        // No reader owns a rejected body. Do not let its cleanup delay reconnecting.
+        void body?.cancel().catch(() => undefined);
+      }
     }
     if (!lifetime.signal.aborted) {
       retry = setTimeout(() => void attempt(), delay);
