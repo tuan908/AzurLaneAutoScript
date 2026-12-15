@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
 
 import { CommandPalette } from "@/features/command-palette/command-palette";
 import { healthQuery } from "@/features/health/queries";
@@ -17,6 +18,13 @@ export function TopBar({ theme, onTheme }: { theme: Theme; onTheme: (t: Theme) =
     <header className="col-span-full flex min-h-13 flex-wrap items-center gap-4 border-b border-edge bg-panel/75 backdrop-blur-xl backdrop-saturate-150 px-4 py-2.5 max-phone:p-3">
       <Brand />
       <div className="flex flex-wrap items-center gap-2 rail:ml-auto max-phone:gap-1.5">
+        <Link
+          to="/tools/gameopt"
+          activeOptions={{ exact: true }}
+          className="inline-flex min-h-8 items-center rounded-alas-sm px-2 text-sm font-medium text-secondary hover:bg-fill [&[aria-current=page]]:bg-fill [&[aria-current=page]]:text-ink"
+        >
+          GameOpt
+        </Link>
         <CommandPalette theme={theme} onTheme={onTheme} />
         <ConnectionChip />
         <ServerSummary />

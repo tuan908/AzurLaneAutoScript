@@ -70,3 +70,13 @@ browser ── HTTP + SSE ──▶ alasd (Go)                       one per ALA
 `dev_tools/check.sh` (ADR 0004). Builds: `alasd/build.sh` (Go, Linux and Windows),
 `native/build.sh` (Rust extension), `bun run build` (dashboard). Deploy to Windows:
 `deploy/Windows/sync-from-wsl.sh`.
+
+
+## Optional GameOpt tool
+
+[GameOpt](../modernization/gameopt.md) is a standalone CLI in `gameopt/` for Windows
+discovery, telemetry, benchmarks and explicit operational controls. It does not
+start with ALAS or supervise workers. Its recovery command delegates policy changes to
+the authenticated loopback `alasd` API. The dashboard reviews local reports; it does
+not shell out or modify emulator settings. Existing soak probes continue to measure
+ALAS reliability.

@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+.idea/
+*.iml
+*.conf
+*.apk
+
+# The ALAS root ignores its upstream test directory name.
+!app/src/test/
