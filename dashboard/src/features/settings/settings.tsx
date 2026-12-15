@@ -57,9 +57,9 @@ export function Settings() {
   const [search, setSearchText] = useUrlState(q, (next) => setSearch({ q: next }));
   const lang = useLang();
   const [showKeys, setShowKeys] = useState(readShowKeys);
-  const editor = useConfigEditor(id);
-  const { doc, edits, errors } = editor;
   const schema = useQuery(configSchemaQuery(id, lang));
+  const editor = useConfigEditor(id, schema.isSuccess);
+  const { doc, edits, errors } = editor;
   const dirty = Object.keys(edits).length > 0;
 
   useBlocker({
@@ -120,7 +120,7 @@ export function Settings() {
     notice: editor.notice,
     valueOf: editor.valueOf,
     change: editor.change,
-    disabled: editor.blocked || schema.isError,
+    disabled: editor.blocked,
     isEdited,
     errorOf: (field) => errors[field.path],
     showKeys,
@@ -169,7 +169,7 @@ export function Settings() {
         <section className="@container flex min-w-0 flex-col gap-4">
           {view}
           <div className="sticky bottom-4 z-10 empty:hidden">
-            <SaveBar editor={editor} saveBlocked={schema.isError} />
+            <SaveBar editor={editor} />
           </div>
         </section>
       </div>

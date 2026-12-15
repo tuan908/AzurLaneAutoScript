@@ -38,6 +38,30 @@ describe("SSE framing", () => {
     expect(seen).toEqual(["a"]);
   });
 
+  it.each([
+    { status: 503, contentType: "text/event-stream", message: "SSE returned HTTP 503" },
+    { status: 200, contentType: "text/html", message: "Unexpected SSE content type" },
+  ])("cancels a rejected response body ($status, $contentType)", async (testCase) => {
+    const cancel = vi.fn();
+    const onFailure = vi.fn();
+    const stop = startEventStream({
+      open: async () =>
+        new Response(new ReadableStream<Uint8Array>({ cancel }), {
+          status: testCase.status,
+          headers: { "Content-Type": testCase.contentType },
+        }),
+      onConnecting: () => {},
+      onFailure,
+      onFrame: async () => {},
+    });
+    try {
+      await vi.waitFor(() => expect(onFailure).toHaveBeenCalledWith(new Error(testCase.message)));
+      expect(cancel).toHaveBeenCalledOnce();
+    } finally {
+      stop();
+    }
+  });
+
   it("aborts and retries a connection that stops sending data", async () => {
     vi.useFakeTimers();
     const cancel = vi.fn();

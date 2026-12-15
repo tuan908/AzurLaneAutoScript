@@ -9,7 +9,7 @@ import type { useConfigEditor } from "../use-config-editor";
 type Editor = ReturnType<typeof useConfigEditor>;
 
 // The parts of the editor the bar reads, with handlers to observe
-type Read = "edits" | "errors" | "conflict" | "busy" | "blocked" | "error";
+type Read = "edits" | "errors" | "conflict" | "busy" | "canSave" | "error";
 type Called = "submit" | "discard" | "reload";
 function editor(overrides: Partial<Pick<Editor, Read | Called>> = {}): Editor {
   return {
@@ -17,7 +17,7 @@ function editor(overrides: Partial<Pick<Editor, Read | Called>> = {}): Editor {
     errors: {},
     conflict: false,
     busy: false,
-    blocked: false,
+    canSave: false,
     error: null,
     submit: vi.fn(),
     discard: vi.fn(),
@@ -28,9 +28,7 @@ function editor(overrides: Partial<Pick<Editor, Read | Called>> = {}): Editor {
 
 describe("SaveBar", () => {
   it("does not save while blocked", async () => {
-    const screen = await render(
-      <SaveBar editor={editor({ edits: { "A.B.C": 1 } })} saveBlocked={true} />,
-    );
+    const screen = await render(<SaveBar editor={editor({ edits: { "A.B.C": 1 } })} />);
     await expect.element(screen.getByRole("button", { name: "Save (1)" })).toBeDisabled();
   });
 
@@ -42,7 +40,6 @@ describe("SaveBar", () => {
           errors: { "A.B.C": "Enter a number" },
           error: new ApiError(400, "invalid", "Some values are invalid"),
         })}
-        saveBlocked={false}
       />,
     );
     const summary = screen.getByText("Fix these settings before saving.");
@@ -61,7 +58,7 @@ describe("SaveBar", () => {
 
   it("offers to reload when the config changed elsewhere", async () => {
     const e = editor({ edits: { "A.B.C": 1 }, conflict: true });
-    const screen = await render(<SaveBar editor={e} saveBlocked={false} />);
+    const screen = await render(<SaveBar editor={e} />);
     await expect.element(screen.getByText(/changed elsewhere/)).toBeVisible();
     await screen.getByRole("button", { name: "Reload, discard my edits" }).click();
     expect(e.reload).toHaveBeenCalledOnce();
